@@ -163,6 +163,20 @@ export async function PATCH(
           order: idx + 1,
         })),
       });
+
+      // Auto-complete or auto-reopen parent task based on subtasks completion
+      if (body.completed === undefined) {
+        const allDone = body.subtasks.length > 0 && body.subtasks.every((st: any) => Boolean(st.completed));
+        if (allDone && !existing.completed) {
+          updateData.completed = true;
+          updateData.completedAt = existing.completedAt || new Date();
+          updateData.kanbanStatus = "DONE";
+        } else if (!allDone && existing.completed && body.subtasks.length > 0) {
+          updateData.completed = false;
+          updateData.completedAt = null;
+          updateData.kanbanStatus = "TODO";
+        }
+      }
     }
 
     // Tags update

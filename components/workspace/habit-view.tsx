@@ -34,6 +34,7 @@ import {
   BarChart3,
   Bell,
   Clock,
+  Timer,
   LineChart,
 } from "lucide-react";
 import { Habit, HabitSection } from "@/hooks/use-workspace";
@@ -1219,6 +1220,8 @@ function HabitRow({
   onDelete,
   onViewStats,
 }: HabitRowProps) {
+  const router = useRouter();
+  const context = useContext(WorkspaceContext);
   const todayLog = habit.logs?.find((l) => l.date === today);
   const isCompletedToday = habit.isCompletedToday;
   const isSkippedToday = todayLog?.status === "SKIPPED";
@@ -1226,6 +1229,13 @@ function HabitRow({
   const targetVal = habit.goalValue || 1;
   const currentVal = todayLog?.value ?? (isCompletedToday ? targetVal : 0);
   const numericProgressPct = Math.min(100, Math.round((currentVal / targetVal) * 100));
+
+  const handleStartFocus = (habitId: string) => {
+    if (context?.setActiveModule) {
+      context.setActiveModule("pomodoro");
+    }
+    router.push(`/pomodoro?habitId=${habitId}`);
+  };
 
   return (
     <div className="group relative flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[var(--app-border)] bg-[var(--app-panel)] p-3 transition-colors hover:bg-[var(--app-hover)]/20">
@@ -1252,13 +1262,6 @@ function HabitRow({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 mt-0.5">
-            <span className="flex items-center gap-0.5 app-meta font-bold text-amber-500">
-              <Flame className="h-3 w-3 fill-current" />
-              {habit.streak} day streak
-            </span>
-
-            <span className="app-meta text-[var(--app-muted)]">•</span>
-
             <span className="app-meta text-[var(--app-muted)]">
               {habit.frequency === "DAILY" ? "Daily" : `${habit.targetDays}x/week`}
             </span>
@@ -1391,8 +1394,8 @@ function HabitRow({
           </div>
         )}
 
-        {/* Action Controls: Quick Heat Map, Skip today, Context Menu */}
-        <div className="flex items-center gap-1 pl-1 border-l border-[var(--app-border)]/60">
+        {/* Action Controls: Other buttons on left of streak -> Streak -> More action button on right */}
+        <div className="flex items-center gap-1.5 pl-1 border-l border-[var(--app-border)]/60">
           <button
             type="button"
             onClick={() => onViewStats?.(habit)}
@@ -1413,7 +1416,25 @@ function HabitRow({
             </button>
           )}
 
-          {/* Three-dots Dropdown Menu via Portal to prevent any overflow clipping */}
+          <button
+            type="button"
+            onClick={() => handleStartFocus(habit.id)}
+            title="Start Pomodoro focus"
+            className="rounded-[4px] p-1.5 text-[var(--app-muted)] hover:text-rose-500 hover:bg-[var(--app-hover)] transition-colors cursor-pointer"
+          >
+            <Timer className="h-3.5 w-3.5" />
+          </button>
+
+          {/* Streak badge */}
+          <span
+            className="flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold text-amber-500 bg-amber-500/10 border border-amber-500/20 shrink-0"
+            title={`${habit.streak} day streak`}
+          >
+            <Flame className="h-3 w-3 fill-current" />
+            <span>{habit.streak}d</span>
+          </span>
+
+          {/* Three-dots Dropdown Menu on the right of streak */}
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -1427,6 +1448,11 @@ function HabitRow({
               }
             />
             <DropdownMenuContent align="end" side="bottom" sideOffset={4} className="w-48">
+              <DropdownMenuItem onClick={() => handleStartFocus(habit.id)}>
+                <Timer className="h-3.5 w-3.5 text-rose-500" />
+                <span>Start Focus</span>
+              </DropdownMenuItem>
+
               <DropdownMenuItem onClick={() => onViewStats?.(habit)}>
                 <BarChart3 className="h-3.5 w-3.5 text-[var(--app-accent-text)]" />
                 <span>Heat Map & Trends</span>

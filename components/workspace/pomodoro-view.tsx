@@ -16,7 +16,9 @@ import {
   Radio,
   Clock,
 } from "lucide-react";
-import { Task, PomodoroStats } from "@/hooks/use-workspace";
+import { Task, Habit, PomodoroStats } from "@/hooks/use-workspace";
+import { useWorkspaceContext } from "@/context/workspace-context";
+import { getTodayISO } from "@/lib/date-utils";
 import {
   playPomodoroBellSound,
   playClickSound,
@@ -26,32 +28,53 @@ import {
 
 interface PomodoroViewProps {
   tasks: Task[];
+  habits?: Habit[];
   stats: PomodoroStats;
   onLogPomodoro: (params: { taskId?: string; durationMinutes: number }) => Promise<any>;
 }
 
-type PomoMode = "focus" | "shortBreak" | "longBreak";
+type PomoMode = "focus" | "focus45" | "focus90" | "shortBreak" | "longBreak";
 type AmbientType = "off" | "rain" | "whitenoise" | "clock";
 
 const MODE_DURATIONS: Record<PomoMode, number> = {
   focus: 25 * 60,
+  focus45: 45 * 60,
+  focus90: 90 * 60,
   shortBreak: 5 * 60,
   longBreak: 15 * 60,
 };
 
-export function PomodoroView({ tasks, stats, onLogPomodoro }: PomodoroViewProps) {
+export function PomodoroView({ tasks, habits: propHabits, stats, onLogPomodoro }: PomodoroViewProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const context = useWorkspaceContext();
+
+  const habits = propHabits || context?.habits || [];
 
   const modeParam = searchParams.get("mode") as PomoMode | null;
   const initialMode = modeParam && MODE_DURATIONS[modeParam] ? modeParam : "focus";
 
+  const habitIdParam = searchParams.get("habitId");
+  const taskIdParam = searchParams.get("taskId");
+
   const [mode, setMode] = useState<PomoMode>(initialMode);
   const [timeLeft, setTimeLeft] = useState<number>(MODE_DURATIONS[initialMode]);
   const [isRunning, setIsRunning] = useState<boolean>(false);
-  const [selectedTaskId, setSelectedTaskId] = useState<string>("");
+  const [selectedTarget, setSelectedTarget] = useState<string>(() => {
+    if (habitIdParam) return `habit:${habitIdParam}`;
+    if (taskIdParam) return `task:${taskIdParam}`;
+    return "";
+  });
   const [ambientSound, setAmbientSound] = useState<AmbientType>("off");
+
+  useEffect(() => {
+    if (habitIdParam) {
+      setSelectedTarget(`habit:${habitIdParam}`);
+    } else if (taskIdParam) {
+      setSelectedTarget(`task:${taskIdParam}`);
+    }
+  }, [habitIdParam, taskIdParam]);
 
   useEffect(() => {
     if (modeParam && MODE_DURATIONS[modeParam] && modeParam !== mode) {
@@ -78,11 +101,26 @@ export function PomodoroView({ tasks, stats, onLogPomodoro }: PomodoroViewProps)
       stopAmbientSound();
       playPomodoroBellSound();
 
-      if (mode === "focus") {
-        onLogPomodoro({
-          taskId: selectedTaskId || undefined,
-          durationMinutes: 25,
-        });
+      if (mode.startsWith("focus")) {
+        const durationMinutes = Math.round(MODE_DURATIONS[mode] / 60);
+        const [type, id] = selectedTarget.includes(":")
+          ? selectedTarget.split(":")
+          : ["task", selectedTarget];
+
+        if (type === "habit" && id) {
+          if (context?.toggleHabitCheck) {
+            context.toggleHabitCheck({ habitId: id, date: getTodayISO() });
+          }
+          onLogPomodoro({
+            durationMinutes,
+          });
+        } else {
+          onLogPomodoro({
+            taskId: id || undefined,
+            durationMinutes,
+          });
+        }
+
         // Switch to short break
         setMode("shortBreak");
         setTimeLeft(MODE_DURATIONS.shortBreak);
@@ -96,7 +134,7 @@ export function PomodoroView({ tasks, stats, onLogPomodoro }: PomodoroViewProps)
     return () => {
       if (timer) clearInterval(timer);
     };
-  }, [isRunning, timeLeft, mode, selectedTaskId, onLogPomodoro]);
+  }, [isRunning, timeLeft, mode, selectedTarget, onLogPomodoro, context]);
 
   // Ambient sound synthesizer effect
   useEffect(() => {
@@ -151,46 +189,72 @@ export function PomodoroView({ tasks, stats, onLogPomodoro }: PomodoroViewProps)
   return (
     <div className="flex-1 flex flex-col items-center justify-between rounded-[8px] border border-[var(--app-border)] bg-[var(--app-panel)] p-4 sm:p-6 transition-colors max-w-2xl mx-auto w-full overflow-y-auto">
       {/* Mode Switcher Tabs */}
-      <div className="flex items-center gap-1 rounded-[6px] border border-[var(--app-border)] bg-[var(--app-panel)] p-0.5 w-full max-w-sm sm:max-w-none justify-center">
+      <div className="flex flex-wrap items-center gap-1 rounded-[6px] border border-[var(--app-border)] bg-[var(--app-panel)] p-0.5 w-full max-w-lg justify-center">
         <button
           type="button"
           onClick={() => switchMode("focus")}
-          className={`rounded-[4px] px-3 py-1 text-xs font-medium transition-colors flex-1 sm:flex-initial text-center cursor-pointer ${ mode === "focus" ? "bg-[var(--app-hover)] text-[var(--app-text)] font-semibold shadow-xs" : "text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)]/50" }`}
+          className={`rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${ mode === "focus" ? "bg-[var(--app-hover)] text-[var(--app-text)] font-semibold shadow-xs" : "text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)]/50" }`}
         >
-          <span className="hidden sm:inline">Pomodoro (25m)</span>
-          <span className="sm:hidden">Focus 25m</span>
+          <span>25m Focus</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => switchMode("focus45")}
+          className={`rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${ mode === "focus45" ? "bg-[var(--app-hover)] text-[var(--app-text)] font-semibold shadow-xs" : "text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)]/50" }`}
+        >
+          <span>45m Focus</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => switchMode("focus90")}
+          className={`rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${ mode === "focus90" ? "bg-[var(--app-hover)] text-[var(--app-text)] font-semibold shadow-xs" : "text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)]/50" }`}
+        >
+          <span>1.5h Focus</span>
         </button>
         <button
           type="button"
           onClick={() => switchMode("shortBreak")}
-          className={`rounded-[4px] px-3 py-1 text-xs font-medium transition-colors flex-1 sm:flex-initial text-center cursor-pointer ${ mode === "shortBreak" ? "bg-[var(--app-hover)] text-[var(--app-text)] font-semibold shadow-xs" : "text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)]/50" }`}
+          className={`rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${ mode === "shortBreak" ? "bg-[var(--app-hover)] text-[var(--app-text)] font-semibold shadow-xs" : "text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)]/50" }`}
         >
-          <span className="hidden sm:inline">Short Break (5m)</span>
-          <span className="sm:hidden">Short 5m</span>
+          <span>5m Break</span>
         </button>
         <button
           type="button"
           onClick={() => switchMode("longBreak")}
-          className={`rounded-[4px] px-3 py-1 text-xs font-medium transition-colors flex-1 sm:flex-initial text-center cursor-pointer ${ mode === "longBreak" ? "bg-[var(--app-hover)] text-[var(--app-text)] font-semibold shadow-xs" : "text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)]/50" }`}
+          className={`rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${ mode === "longBreak" ? "bg-[var(--app-hover)] text-[var(--app-text)] font-semibold shadow-xs" : "text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)]/50" }`}
         >
-          <span className="hidden sm:inline">Long Break (15m)</span>
-          <span className="sm:hidden">Long 15m</span>
+          <span>15m Break</span>
         </button>
       </div>
 
-      {/* Task Linking Selector */}
+      {/* Task & Habit Linking Selector */}
       <div className="mt-4 w-full max-w-sm">
         <select
-          value={selectedTaskId}
-          onChange={(e) => setSelectedTaskId(e.target.value)}
+          value={selectedTarget}
+          onChange={(e) => setSelectedTarget(e.target.value)}
           className="w-full rounded-[4px] border border-[var(--app-border)] bg-[var(--app-panel)] px-3 py-1.5 text-xs text-[var(--app-text)] focus:outline-none focus:border-[var(--app-accent)] text-center cursor-pointer"
         >
-          <option value="">🎯 Link timer to a task (Optional)...</option>
-          {activeTasks.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.title} {t.pomodoroCount > 0 ? `(🍅 ${t.pomodoroCount})` : ""}
-            </option>
-          ))}
+          <option value="">🎯 Link timer to a task or habit (Optional)...</option>
+          {activeTasks.length > 0 && (
+            <optgroup label="Tasks">
+              {activeTasks.map((t) => (
+                <option key={t.id} value={`task:${t.id}`}>
+                  📋 {t.title} {t.pomodoroCount > 0 ? `(🍅 ${t.pomodoroCount})` : ""}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {habits.length > 0 && (
+            <optgroup label="Habits">
+              {habits
+                .filter((h) => !h.archivedAt)
+                .map((h) => (
+                  <option key={h.id} value={`habit:${h.id}`}>
+                    🔥 {h.title} ({h.streak}d streak)
+                  </option>
+                ))}
+            </optgroup>
+          )}
         </select>
       </div>
 

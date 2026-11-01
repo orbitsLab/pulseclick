@@ -254,8 +254,9 @@ function Kanban<T>({
   const findContainer = useCallback(
     (id: UniqueIdentifier) => {
       if (isColumn(id)) return id as string
+      const current = valueRef.current || columns
       return columnIds.find((key) =>
-        columns[key].some((item) => getItemValue(item) === id)
+        current[key]?.some((item) => getItemValue(item) === id)
       )
     },
     [columns, columnIds, getItemValue, isColumn]
@@ -283,14 +284,18 @@ function Kanban<T>({
       if (overId != null) {
         // Over a column's empty space: resolve to its closest item, if any.
         if (isColumn(overId)) {
-          const itemIds = new Set(columns[overId as string].map(getItemValue))
-          overId =
-            closestCenter({
-              ...args,
-              droppableContainers: args.droppableContainers.filter(
-                (container) => itemIds.has(container.id as string)
-              ),
-            })[0]?.id ?? overId
+          const currentCols = valueRef.current || columns
+          const colItems = currentCols[overId as string] || []
+          const itemIds = new Set(colItems.map(getItemValue))
+          if (itemIds.size > 0) {
+            overId =
+              closestCenter({
+                ...args,
+                droppableContainers: args.droppableContainers.filter(
+                  (container) => itemIds.has(container.id as string)
+                ),
+              })[0]?.id ?? overId
+          }
         }
         lastOverIdRef.current = overId
         return [{ id: overId }]
@@ -341,6 +346,32 @@ function Kanban<T>({
           overContainer = key
           overIndex = found
           break
+        }
+      }
+      if (overContainer === undefined) {
+        for (const key of Object.keys(valueRef.current)) {
+          const found = valueRef.current[key]?.findIndex((item) => getId(item) === id) ?? -1
+          if (found !== -1) {
+            overContainer = key
+            overIndex = found
+            break
+          }
+        }
+      }
+      if (overContainer === undefined && event.over?.id) {
+        const overId = event.over.id
+        const keys = Object.keys(finalValue)
+        if (keys.includes(overId as string)) {
+          overContainer = overId as string
+          overIndex = finalValue[overContainer]?.length ?? 0
+        } else {
+          for (const key of keys) {
+            if (finalValue[key]?.some((item) => getId(item) === overId)) {
+              overContainer = key
+              overIndex = finalValue[key].length
+              break
+            }
+          }
         }
       }
       if (overContainer === undefined) return
@@ -406,6 +437,7 @@ function Kanban<T>({
 
       if (isColumn(active.id)) return
 
+      const currentCols = valueRef.current || columns
       const activeContainer = findContainer(active.id)
       const overContainer = findContainer(over.id)
 
@@ -414,45 +446,72 @@ function Kanban<T>({
       }
 
       if (activeContainer !== overContainer) {
-        const activeItems = columns[activeContainer]
-        const overItems = columns[overContainer]
+        let realActiveContainer = activeContainer
+        let activeItems = currentCols[realActiveContainer]
+        let activeIndex = activeItems
+          ? activeItems.findIndex((item: T) => getItemValue(item) === active.id)
+          : -1
 
-        const activeIndex = activeItems.findIndex(
-          (item: T) => getItemValue(item) === active.id
-        )
-        let overIndex = overItems.findIndex(
-          (item: T) => getItemValue(item) === over.id
-        )
+        if (activeIndex === -1) {
+          for (const key of columnIds) {
+            const idx =
+              currentCols[key]?.findIndex((item: T) => getItemValue(item) === active.id) ?? -1
+            if (idx !== -1) {
+              realActiveContainer = key
+              activeItems = currentCols[key]
+              activeIndex = idx
+              break
+            }
+          }
+        }
 
-        // If dropping on the column itself, not an item
-        if (isColumn(over.id)) {
+        if (activeIndex === -1 || !activeItems) {
+          return
+        }
+
+        if (realActiveContainer === overContainer) {
+          return
+        }
+
+        const overItems = currentCols[overContainer] || []
+        let overIndex = overItems.findIndex((item: T) => getItemValue(item) === over.id)
+
+        if (isColumn(over.id) || overIndex === -1) {
           overIndex = overItems.length
         }
 
         const newActiveItems = [...activeItems]
         const newOverItems = [...overItems]
         const [movedItem] = newActiveItems.splice(activeIndex, 1)
+        if (!movedItem) return
+
         newOverItems.splice(overIndex, 0, movedItem)
 
-        setColumns({
-          ...columns,
-          [activeContainer]: newActiveItems,
+        const nextVal = {
+          ...currentCols,
+          [realActiveContainer]: newActiveItems,
           [overContainer]: newOverItems,
-        })
+        }
+        valueRef.current = nextVal
+        setColumns(nextVal)
       } else {
         const container = activeContainer
-        const activeIndex = columns[container].findIndex(
-          (item: T) => getItemValue(item) === active.id
-        )
-        const overIndex = columns[container].findIndex(
-          (item: T) => getItemValue(item) === over.id
-        )
+        const activeIndex =
+          currentCols[container]?.findIndex((item: T) => getItemValue(item) === active.id) ?? -1
+        let overIndex =
+          currentCols[container]?.findIndex((item: T) => getItemValue(item) === over.id) ?? -1
 
-        if (activeIndex !== overIndex) {
-          setColumns({
-            ...columns,
-            [container]: arrayMove(columns[container], activeIndex, overIndex),
-          })
+        if (isColumn(over.id) || overIndex === -1) {
+          overIndex = (currentCols[container]?.length ?? 1) - 1
+        }
+
+        if (activeIndex !== -1 && overIndex !== -1 && activeIndex !== overIndex) {
+          const nextVal = {
+            ...currentCols,
+            [container]: arrayMove(currentCols[container], activeIndex, overIndex),
+          }
+          valueRef.current = nextVal
+          setColumns(nextVal)
         }
       }
     },
@@ -557,37 +616,77 @@ function Kanban<T>({
         return
       }
 
+      const currentCols = valueRef.current || columns
       const activeContainer = findContainer(active.id)
-      const overContainer = findContainer(over.id)
+      const overContainer = over ? findContainer(over.id) : activeContainer
 
-      // Handle item reordering within the same column
       if (
+        activeContainer &&
+        overContainer &&
+        activeContainer !== overContainer
+      ) {
+        // Cross-column move: if not yet moved into overContainer in currentCols, move it now
+        const isAlreadyInOver = currentCols[overContainer]?.some(
+          (item: T) => getItemValue(item) === active.id
+        )
+        if (!isAlreadyInOver) {
+          const activeItems = currentCols[activeContainer] || []
+          const overItems = currentCols[overContainer] || []
+          const activeIndex = activeItems.findIndex(
+            (item: T) => getItemValue(item) === active.id
+          )
+          if (activeIndex !== -1) {
+            const newActive = [...activeItems]
+            const newOver = [...overItems]
+            const [moved] = newActive.splice(activeIndex, 1)
+            if (moved) {
+              let overIndex = isColumn(over?.id ?? "")
+                ? newOver.length
+                : newOver.findIndex((item: T) => getItemValue(item) === over?.id)
+              if (overIndex === -1) overIndex = newOver.length
+              newOver.splice(overIndex, 0, moved)
+              const nextCols = {
+                ...currentCols,
+                [activeContainer]: newActive,
+                [overContainer]: newOver,
+              }
+              valueRef.current = nextCols
+              setColumns(nextCols)
+              commitChange(nextCols, event, "item")
+              dragOriginRef.current = null
+              return
+            }
+          }
+        }
+        commitChange(valueRef.current, event, "item")
+      } else if (
         activeContainer &&
         overContainer &&
         activeContainer === overContainer
       ) {
         const container = activeContainer
-        const activeIndex = columns[container].findIndex(
-          (item: T) => getItemValue(item) === active.id
-        )
-        const overIndex = columns[container].findIndex(
-          (item: T) => getItemValue(item) === over.id
-        )
+        const activeIndex =
+          currentCols[container]?.findIndex((item: T) => getItemValue(item) === active.id) ?? -1
+        let overIndex =
+          currentCols[container]?.findIndex((item: T) => getItemValue(item) === over?.id) ?? -1
 
-        if (activeIndex !== overIndex) {
+        if (isColumn(over?.id ?? "") || overIndex === -1) {
+          overIndex = activeIndex
+        }
+
+        if (activeIndex !== -1 && overIndex !== -1 && activeIndex !== overIndex) {
           const newColumns = {
-            ...columns,
-            [container]: arrayMove(columns[container], activeIndex, overIndex),
+            ...currentCols,
+            [container]: arrayMove(currentCols[container], activeIndex, overIndex),
           }
+          valueRef.current = newColumns
           setColumns(newColumns)
           commitChange(newColumns, event, "item")
         } else {
-          // Cross-column moves are applied during dragOver, so the current
-          // value is already final.
-          commitChange(columns, event, "item")
+          commitChange(valueRef.current, event, "item")
         }
       } else {
-        commitChange(columns, event, "item")
+        commitChange(valueRef.current, event, "item")
       }
       dragOriginRef.current = null
     },

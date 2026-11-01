@@ -10,6 +10,10 @@ import {
 } from "@/components/event-calendar";
 import { Task } from "@/hooks/use-workspace";
 import { useWorkspaceContext } from "@/context/workspace-context";
+import { TaskFiltersBar } from "./task-filters-bar";
+import { filterTasks } from "@/lib/task-filter-engine";
+import { createFilterQuery } from "@/components/reui/filters/filters-query";
+import type { FilterQuery } from "@/components/reui/filters/filters-types";
 
 interface TaskCalendarViewProps {
   tasks?: Task[];
@@ -35,10 +39,15 @@ export function TaskCalendarView({
   const lists = context.lists || [];
   const activeListId = context.activeListId;
   const [showCompleted, setShowCompleted] = React.useState(true);
+  const [filterQuery, setFilterQuery] = React.useState<FilterQuery>(() => createFilterQuery([]));
+
+  const filteredTasks = useMemo(() => {
+    return filterTasks(tasks, filterQuery);
+  }, [tasks, filterQuery]);
 
   // Convert real tasks to calendar events
   const taskEvents = useMemo<CalendarEvent[]>(() => {
-    return tasks
+    return filteredTasks
       .filter((t) => !t.isTrash && (t.dueDate || t.startDate))
       .map((t) => {
         let start: Date;
@@ -211,6 +220,14 @@ export function TaskCalendarView({
 
   return (
     <div className="relative flex-1 flex flex-col h-full overflow-hidden">
+      <div className="pb-2 px-1">
+        <TaskFiltersBar
+          query={filterQuery}
+          onQueryChange={setFilterQuery}
+          lists={lists}
+          tags={context?.tags}
+        />
+      </div>
       {isInitialLoading && (
         <div className="absolute top-2.5 right-3 z-30 flex items-center gap-2 rounded-lg border border-[var(--app-border)]/80 bg-[var(--app-panel)]/95 px-3 py-1.5 text-xs text-[var(--app-muted)] shadow-md animate-pulse">
           <div className="h-2 w-2 rounded-full bg-[var(--app-accent)]" />

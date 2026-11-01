@@ -41,6 +41,7 @@ interface EisenhowerMatrixViewProps {
   onSelectTask: (taskId: string) => void;
   onToggleComplete: (taskId: string, completed: boolean) => void;
   onAddTask: (task: { title: string; priority: number; dueDate?: string | null }) => Promise<any>;
+  onUpdateTask?: (updates: { taskId: string } & Partial<Task>) => void;
   isLoading?: boolean;
 }
 
@@ -65,6 +66,7 @@ export function EisenhowerMatrixView({
   onSelectTask,
   onToggleComplete,
   onAddTask,
+  onUpdateTask,
   isLoading,
 }: EisenhowerMatrixViewProps) {
   const context = useWorkspaceContext();
@@ -127,21 +129,17 @@ export function EisenhowerMatrixView({
   );
 
   // Group active incomplete tasks into 4 quadrants
+  const isUrgent = (t: Task) => Boolean(t.dueDate && t.dueDate <= today);
+  const isImportant = (t: Task) => t.priority >= 2;
+
   const classifyTask = (t: Task): MatrixQuadrantId => {
-    // Q1: High priority or (Medium with urgent due date)
-    if (t.priority === 3 || (t.priority === 2 && t.dueDate && t.dueDate <= today)) {
-      return "q1";
-    }
-    // Q2: Medium priority without urgent date, or High with future/no date
-    if (t.priority === 2 || (t.priority === 3 && (!t.dueDate || t.dueDate > today))) {
-      return "q2";
-    }
-    // Q3: Low priority or urgent due date without high priority
-    if (t.priority === 1 || (t.dueDate && t.dueDate <= today)) {
-      return "q3";
-    }
-    // Q4: None priority / neither
-    return "q4";
+    const urgent = isUrgent(t);
+    const important = isImportant(t);
+
+    if (urgent && important) return "q1"; // Do First (Urgent & Important)
+    if (!urgent && important) return "q2"; // Schedule (Not Urgent & Important)
+    if (urgent && !important) return "q3"; // Delegate (Urgent & Not Important)
+    return "q4"; // Eliminate (Not Urgent & Not Important)
   };
 
   const groupTasks = (taskList: Task[]): Record<string, Task[]> => {
@@ -163,49 +161,92 @@ export function EisenhowerMatrixView({
 
   useEffect(() => {
     setColumns(groupTasks(tasks));
-  }, [tasks]);
+  }, [tasks, today]);
 
   const handleValueCommit = (
     nextColumns: Record<string, Task[]>,
     meta: KanbanCommitMeta<Task>
   ) => {
-    setColumns(nextColumns);
+    const taskId = String(meta.event.active.id);
+
+    // Identify which quadrant the task ended up in
+    let targetQuad: MatrixQuadrantId | null = null;
+    for (const qId of ["q1", "q2", "q3", "q4"] as MatrixQuadrantId[]) {
+      if (nextColumns[qId]?.some((t) => t.id === taskId)) {
+        targetQuad = qId;
+        break;
+      }
+    }
+
+    if (!targetQuad && meta.overContainer && ["q1", "q2", "q3", "q4"].includes(meta.overContainer)) {
+      targetQuad = meta.overContainer as MatrixQuadrantId;
+    }
+
+    const existingTask = tasks.find((t) => t.id === taskId);
+    const originQuad = existingTask ? classifyTask(existingTask) : (meta.activeContainer as MatrixQuadrantId | null);
 
     // If moved to a different quadrant, update task priority & due date
-    if (meta.activeContainer && meta.overContainer && meta.activeContainer !== meta.overContainer) {
-      const taskId = String(meta.event.active.id);
-      const targetQuad = meta.overContainer as MatrixQuadrantId;
+    if (targetQuad && originQuad && targetQuad !== originQuad) {
       const targetConfig = quadrantConfigs.find((q) => q.id === targetQuad);
 
-      if (targetConfig && context?.updateTask) {
+      if (targetConfig) {
         let newPriority = targetConfig.defaultPriority;
-        let newDueDate: string | null | undefined = undefined;
+        let newDueDate: string | null = null;
 
         if (targetQuad === "q1") {
+          // Do First: Urgent & Important
           newPriority = 3;
           newDueDate = today;
         } else if (targetQuad === "q2") {
+          // Schedule: Not Urgent & Important
           newPriority = 2;
-          // Keep existing due date if future; otherwise clear today urgency
-          const movedTask = tasks.find((t) => t.id === taskId);
-          if (movedTask?.dueDate && movedTask.dueDate <= today) {
-            newDueDate = null;
-          }
+          // Keep due date if already in the future; if today or null, clear it so it's not urgent
+          newDueDate = existingTask?.dueDate && existingTask.dueDate > today ? existingTask.dueDate : null;
         } else if (targetQuad === "q3") {
+          // Delegate: Urgent & Not Important
           newPriority = 1;
           newDueDate = today;
         } else if (targetQuad === "q4") {
+          // Eliminate: Not Urgent & Not Important
           newPriority = 0;
           newDueDate = null;
         }
 
-        context.updateTask({
-          taskId,
-          priority: newPriority,
-          dueDate: newDueDate,
-        });
+        // Apply updated priority & dueDate directly into nextColumns so the task card state matches immediately
+        const syncedCols: Record<string, Task[]> = {};
+        for (const [key, list] of Object.entries(nextColumns)) {
+          syncedCols[key] = list
+            .filter((item) => key === targetQuad || item.id !== taskId)
+            .map((item) =>
+              item.id === taskId
+                ? { ...item, priority: newPriority, dueDate: newDueDate }
+                : item
+            );
+        }
+
+        // Ensure task is present in targetQuad even if missing from nextColumns
+        if (!syncedCols[targetQuad]?.some((item) => item.id === taskId) && existingTask) {
+          syncedCols[targetQuad] = [
+            ...(syncedCols[targetQuad] || []),
+            { ...existingTask, priority: newPriority, dueDate: newDueDate },
+          ];
+        }
+
+        setColumns(syncedCols);
+
+        const updateFn = onUpdateTask || context?.updateTask;
+        if (updateFn) {
+          updateFn({
+            taskId,
+            priority: newPriority,
+            dueDate: newDueDate,
+          });
+        }
+        return;
       }
     }
+
+    setColumns(nextColumns);
   };
 
   async function handleCreateTaskInQuadrant(quad: QuadrantConfig) {
@@ -228,7 +269,7 @@ export function EisenhowerMatrixView({
   }
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-hidden pr-1 pb-4">
+    <div className="flex-1 flex flex-col min-h-0 h-full overflow-hidden pr-1 pb-1">
       {/* Top Header Controls: Mode Toggles & Info */}
       <div className="flex items-center justify-between pb-3 mb-2 border-b border-[var(--app-border)]/80 gap-2 shrink-0">
         <div>
@@ -277,19 +318,20 @@ export function EisenhowerMatrixView({
       </div>
 
       {/* Main Drag-and-Drop Board */}
-      <div className="flex-1 min-h-0 overflow-y-auto">
+      <div className="flex-1 min-h-0 h-full flex flex-col">
         <Kanban
           value={columns}
           onValueChange={setColumns}
           onValueCommit={handleValueCommit}
           getItemValue={(item: Task) => item.id}
-          className="h-full"
+          className="flex-1 min-h-0 h-full flex flex-col"
         >
-          <div
+          <KanbanBoard
             className={cn(
+              "h-full auto-rows-fr gap-3 pb-1 min-h-0 w-full",
               viewMode === "grid"
-                ? "grid grid-cols-1 md:grid-cols-2 gap-3 pb-6"
-                : "flex gap-3 pb-6 overflow-x-auto min-w-full"
+                ? "grid grid-cols-1 md:grid-cols-2 grid-rows-2"
+                : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
             )}
           >
             {quadrantConfigs.map((quad) => {
@@ -300,14 +342,13 @@ export function EisenhowerMatrixView({
                   key={quad.id}
                   value={quad.id}
                   className={cn(
-                    "flex flex-col rounded-[6px] border transition-all min-h-[340px]",
+                    "flex flex-col rounded-[6px] border transition-all h-full min-h-0 w-full overflow-hidden shadow-2xs",
                     quad.colorBorder,
-                    quad.colorBg,
-                    viewMode === "board" ? "w-[300px] shrink-0" : "w-full"
+                    quad.colorBg
                   )}
                 >
                   {/* Quadrant Header */}
-                  <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-current/15 select-none">
+                  <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-current/15 select-none shrink-0">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className={cn("text-xs font-bold uppercase tracking-wider", quad.colorText)}>
@@ -341,7 +382,7 @@ export function EisenhowerMatrixView({
                   {/* Task List with Drag & Drop and Accordion Properties */}
                   <KanbanColumnContent
                     value={quad.id}
-                    className="flex-1 p-0 overflow-y-auto max-h-[420px]"
+                    className="flex-1 min-h-0 h-full p-0 overflow-y-auto flex flex-col"
                   >
                     {isLoading && tasks.length === 0 ? (
                       <div className="divide-y divide-[var(--app-border)]/40 border-t border-b border-[var(--app-border)]/40">
@@ -355,15 +396,20 @@ export function EisenhowerMatrixView({
                         </div>
                       </div>
                     ) : quadTasks.length === 0 ? (
-                      <div className="py-10 text-center text-xs text-[var(--app-muted)]/60 select-none">
-                        Drop tasks here
+                      <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-xs text-[var(--app-muted)]/60 select-none min-h-[160px]">
+                        <div className="rounded-full border border-dashed border-current/25 p-3 mb-2 opacity-50">
+                          <Plus className="h-4 w-4" />
+                        </div>
+                        <span className="font-medium">Drop tasks here</span>
+                        <span className="text-[10px] text-[var(--app-muted)]/60 mt-0.5">or click + above to add</span>
                       </div>
                     ) : (
-                      <Accordion
-                        multiple
-                        defaultValue={[]}
-                        className="divide-y divide-[var(--app-border)]/50 border-t border-b border-current/15"
-                      >
+                      <div className="flex-1 flex flex-col min-h-0">
+                        <Accordion
+                          multiple
+                          defaultValue={[]}
+                          className="divide-y divide-[var(--app-border)]/50 border-b border-current/15"
+                        >
                         {quadTasks.map((task) => {
                           const isSelected = selectedTaskId === task.id;
                           const schedule = formatTaskSchedule(task);
@@ -388,19 +434,14 @@ export function EisenhowerMatrixView({
                                   className="flex items-center justify-between gap-2 px-3 py-2 text-xs cursor-pointer"
                                 >
                                   {/* Drag handle */}
-                                  <KanbanItemHandle
-                                    render={(handleProps) => (
-                                      <button
-                                        {...handleProps}
-                                        type="button"
-                                        onClick={(e) => e.stopPropagation()}
-                                        title="Drag to reorder or move quadrant"
-                                        className="opacity-0 group-hover/item:opacity-100 text-[var(--app-muted)] hover:text-[var(--app-text)] cursor-grab active:cursor-grabbing p-0.5 -ml-1 transition-opacity shrink-0"
-                                      >
-                                        <GripVertical className="h-3.5 w-3.5" />
-                                      </button>
-                                    )}
-                                  />
+                                  <div onClick={(e) => e.stopPropagation()}>
+                                    <KanbanItemHandle
+                                      className="text-[var(--app-muted)] hover:text-[var(--app-text)] cursor-grab active:cursor-grabbing p-1 -ml-1 transition-colors shrink-0 flex items-center justify-center rounded-[3px] hover:bg-[var(--app-hover)]"
+                                      title="Drag to reorder or move quadrant"
+                                    >
+                                      <GripVertical className="h-3.5 w-3.5" />
+                                    </KanbanItemHandle>
+                                  </div>
 
                                   {/* Task checkbox & title */}
                                   <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -575,7 +616,14 @@ export function EisenhowerMatrixView({
                                                   const updatedSubtasks = task.subtasks.map((s) =>
                                                     s.id === st.id ? { ...s, completed: !s.completed } : s
                                                   );
-                                                  context.updateTask({ taskId: task.id, subtasks: updatedSubtasks });
+                                                  const allDone = updatedSubtasks.length > 0 && updatedSubtasks.every((s) => s.completed);
+                                                  if (allDone && !task.completed) {
+                                                    context.updateTask({ taskId: task.id, subtasks: updatedSubtasks, completed: true, kanbanStatus: "DONE" });
+                                                  } else if (!allDone && task.completed && updatedSubtasks.length > 0) {
+                                                    context.updateTask({ taskId: task.id, subtasks: updatedSubtasks, completed: false, kanbanStatus: "TODO" });
+                                                  } else {
+                                                    context.updateTask({ taskId: task.id, subtasks: updatedSubtasks });
+                                                  }
                                                 }
                                               }}
                                               className="flex items-center gap-2 px-1.5 py-1 rounded-[3px] hover:bg-[var(--app-hover)] transition-colors cursor-pointer"
@@ -624,12 +672,14 @@ export function EisenhowerMatrixView({
                           );
                         })}
                       </Accordion>
-                    )}
-                  </KanbanColumnContent>
+                      <div className="flex-1 min-h-[40px]" />
+                    </div>
+                  )}
+                </KanbanColumnContent>
                 </KanbanColumn>
               );
             })}
-          </div>
+          </KanbanBoard>
 
           {/* Drag Overlay for smooth card movement */}
           <KanbanOverlay>

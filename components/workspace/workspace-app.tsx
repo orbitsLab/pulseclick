@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
+import { DeleteConfirmDialog } from "./delete-confirm-dialog";
+import { Task } from "@/hooks/use-workspace";
 import { ModuleRail } from "./module-rail";
 import { MobileBottomNav } from "./mobile-bottom-nav";
 import { WorkspaceSidebar } from "./sidebar";
@@ -111,6 +113,7 @@ function WorkspaceContainer({
     tags,
     isInitialLoadingTags,
     pomodoroStats,
+    habits,
     filters,
     isInitialLoadingFilters,
     countdowns,
@@ -156,6 +159,36 @@ function WorkspaceContainer({
   useEffect(() => {
     applyTheme(settings?.themeId ?? DEFAULT_THEME_ID);
   }, [settings?.themeId]);
+
+  const [taskToDeleteGlobal, setTaskToDeleteGlobal] = useState<Task | null>(null);
+
+  // Global keyboard shortcut: Delete or Backspace to delete selected task
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Delete" || e.key === "Backspace") {
+        const target = e.target as HTMLElement | null;
+        if (
+          target &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.isContentEditable)
+        ) {
+          return;
+        }
+
+        if (selectedTaskId) {
+          const targetTask = tasks.find((t) => t.id === selectedTaskId);
+          if (targetTask) {
+            e.preventDefault();
+            setTaskToDeleteGlobal(targetTask);
+          }
+        }
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedTaskId, tasks]);
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[var(--app-panel-alt)] text-[var(--app-text)] relative">
@@ -622,6 +655,7 @@ function WorkspaceContainer({
               tasks={tasks.map((t) => ({
                 id: t.id,
                 title: t.title,
+                dueDate: t.dueDate,
                 startDate: t.startDate,
                 startTime: t.startTime,
                 endDate: t.endDate,
@@ -629,7 +663,9 @@ function WorkspaceContainer({
                 durationMinutes: t.durationMinutes,
                 priority: t.priority,
                 completed: t.completed,
+                listId: t.listId,
                 list: t.list ? { id: t.list.id, name: t.list.name, color: t.list.color } : null,
+                tags: t.tags,
               }))}
               onSelectTask={(id) => setSelectedTaskId(id)}
               onUpdateTask={(updates) => updateTask(updates as any)}
@@ -686,6 +722,7 @@ function WorkspaceContainer({
           {activeModule === "pomodoro" && (
             <PomodoroView
               tasks={tasks}
+              habits={habits}
               stats={pomodoroStats}
               onLogPomodoro={logPomodoro}
             />
@@ -781,6 +818,23 @@ function WorkspaceContainer({
             onThemeChange(themeId);
           } else {
             updateSettings({ themeId });
+          }
+        }}
+      />
+
+      {/* Delete Task Confirmation Dialog via Keyboard Delete */}
+      <DeleteConfirmDialog
+        open={Boolean(taskToDeleteGlobal)}
+        onOpenChange={(open) => !open && setTaskToDeleteGlobal(null)}
+        title="Delete Task"
+        description={`Are you sure you want to delete "${taskToDeleteGlobal?.title}"? This task will be moved to trash.`}
+        onConfirm={() => {
+          if (taskToDeleteGlobal) {
+            deleteTask({ taskId: taskToDeleteGlobal.id });
+            if (selectedTaskId === taskToDeleteGlobal.id) {
+              setSelectedTaskId(null);
+            }
+            setTaskToDeleteGlobal(null);
           }
         }}
       />

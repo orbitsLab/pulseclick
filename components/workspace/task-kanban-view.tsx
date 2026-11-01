@@ -28,6 +28,7 @@ import {
   CheckCircle2,
   Circle,
   Calendar,
+  Folder,
   ArrowRight,
   ArrowLeft,
   ChevronDown,
@@ -105,6 +106,7 @@ function TaskCard({
   onToggleSubtask,
   ...props
 }: TaskCardProps) {
+  const context = useWorkspaceContext();
   const [isExpanded, setIsExpanded] = useState(false);
   const completedSubtasks =
     task.subtasks?.filter((s) => s.completed).length || 0;
@@ -304,6 +306,25 @@ function TaskCard({
                 <span className="truncate max-w-24">{task.list.name}</span>
               </span>
             )}
+
+            {/* Belonging Group (Notion rounded border style) */}
+            {(() => {
+              const group = task.group || (context?.taskGroups || []).find((g) => g.id === task.groupId);
+              if (!group) return null;
+              return (
+                <span
+                  className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium border shrink-0"
+                  style={{
+                    backgroundColor: `${group.color || "#4772fa"}20`,
+                    borderColor: `${group.color || "#4772fa"}40`,
+                    color: group.color || "var(--app-text)",
+                  }}
+                >
+                  <Folder className="h-2 w-2" />
+                  <span className="truncate max-w-20">{group.name}</span>
+                </span>
+              );
+            })()}
 
             {/* Due Date & Schedule */}
             {schedule && (
@@ -680,7 +701,14 @@ export function TaskKanbanView({
     const nextSubtasks = (targetTask.subtasks || []).map((s) =>
       s.id === subtaskId ? { ...s, completed } : s
     );
-    context?.updateTask?.({ taskId, subtasks: nextSubtasks });
+    const allDone = nextSubtasks.length > 0 && nextSubtasks.every((s) => s.completed);
+    if (allDone && !targetTask.completed) {
+      context?.updateTask?.({ taskId, subtasks: nextSubtasks, completed: true, kanbanStatus: "DONE" });
+    } else if (!allDone && targetTask.completed && nextSubtasks.length > 0) {
+      context?.updateTask?.({ taskId, subtasks: nextSubtasks, completed: false, kanbanStatus: "TODO" });
+    } else {
+      context?.updateTask?.({ taskId, subtasks: nextSubtasks });
+    }
   };
 
   const handleValueCommit = (

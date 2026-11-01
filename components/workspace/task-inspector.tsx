@@ -100,6 +100,7 @@ export function TaskInspector({
   const [localTags, setLocalTags] = useState<{ id: string; name: string; color: string }[]>([]);
   const newSubtaskInputRef = useRef<HTMLInputElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
+  const descriptionInputRef = useRef<HTMLTextAreaElement>(null);
 
   // Sync localTags from task.tags with fallback to global tags cache
   useEffect(() => {
@@ -253,7 +254,14 @@ export function TaskInspector({
     const nextSubtasks = task!.subtasks.map((s) =>
       s.id === subtaskId ? { ...s, completed } : s
     );
-    onUpdateTask({ taskId: task!.id, subtasks: nextSubtasks });
+    const allDone = nextSubtasks.length > 0 && nextSubtasks.every((s) => s.completed);
+    if (allDone && !task!.completed) {
+      onUpdateTask({ taskId: task!.id, subtasks: nextSubtasks, completed: true, kanbanStatus: "DONE" });
+    } else if (!allDone && task!.completed && nextSubtasks.length > 0) {
+      onUpdateTask({ taskId: task!.id, subtasks: nextSubtasks, completed: false, kanbanStatus: "TODO" });
+    } else {
+      onUpdateTask({ taskId: task!.id, subtasks: nextSubtasks });
+    }
   }
 
   function handleAddSubtask() {
@@ -276,7 +284,12 @@ export function TaskInspector({
 
   function handleDeleteSubtask(subtaskId: string) {
     const nextSubtasks = task!.subtasks.filter((s) => s.id !== subtaskId);
-    onUpdateTask({ taskId: task!.id, subtasks: nextSubtasks });
+    const allDone = nextSubtasks.length > 0 && nextSubtasks.every((s) => s.completed);
+    if (allDone && !task!.completed) {
+      onUpdateTask({ taskId: task!.id, subtasks: nextSubtasks, completed: true, kanbanStatus: "DONE" });
+    } else {
+      onUpdateTask({ taskId: task!.id, subtasks: nextSubtasks });
+    }
   }
 
   function handleToggleTag(tagId: string) {
@@ -640,6 +653,12 @@ export function TaskInspector({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               onBlur={handleTitleBlur}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  descriptionInputRef.current?.focus();
+                }
+              }}
               placeholder="Task title..."
               className={cn(
                 "w-full bg-transparent text-lg font-semibold text-[var(--app-text)] focus:outline-none placeholder-[var(--app-muted)]/60 tracking-tight",
@@ -651,6 +670,7 @@ export function TaskInspector({
           {/* Description textarea */}
           <div>
             <textarea
+              ref={descriptionInputRef}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               onBlur={handleDescriptionBlur}
@@ -984,7 +1004,12 @@ export function TaskInspector({
               >
                 {/* Add Subtask */}
                 <DropdownMenuItem
-                  onClick={() => newSubtaskInputRef.current?.focus()}
+                  onSelect={() => {
+                    setTimeout(() => {
+                      newSubtaskInputRef.current?.focus();
+                      newSubtaskInputRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                    }, 50);
+                  }}
                   className="cursor-pointer"
                 >
                   <ListPlus className="h-4 w-4 mr-2" />

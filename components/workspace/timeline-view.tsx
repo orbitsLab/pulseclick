@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState, useContext } from "react";
 import {
   addDays,
   differenceInCalendarDays,
@@ -10,16 +10,23 @@ import {
 } from "date-fns";
 import {
   CalendarDays,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
   GripVertical,
   Plus,
 } from "lucide-react";
+import { WorkspaceContext } from "@/context/workspace-context";
+import { TaskFiltersBar } from "./task-filters-bar";
+import { filterTasks } from "@/lib/task-filter-engine";
+import { createFilterQuery } from "@/components/reui/filters/filters-query";
+import type { FilterQuery } from "@/components/reui/filters/filters-types";
 
 export interface TimelineTask {
   id: string;
   title: string;
+  dueDate?: string | null;
   /** YYYY-MM-DD */
   startDate?: string | null;
   /** HH:mm */
@@ -34,6 +41,8 @@ export interface TimelineTask {
   completed: boolean;
   kanbanStatus?: string;
   list?: { id: string; name: string; color?: string | null } | null;
+  listId?: string | null;
+  tags?: any[];
 }
 
 export interface TimelineViewProps {
@@ -209,13 +218,21 @@ function barColor(task: TimelineTask): string {
 /* ------------------------------------------------------------------ */
 
 export function TimelineView({ tasks, onSelectTask, onUpdateTask, isLoading }: TimelineViewProps) {
+  const context = useContext(WorkspaceContext);
+  const [filterQuery, setFilterQuery] = useState<FilterQuery>(() => createFilterQuery([]));
+  const [isUnscheduledOpen, setIsUnscheduledOpen] = useState(false);
+
+  const filteredTasks = useMemo(() => {
+    return filterTasks(tasks as any, filterQuery) as TimelineTask[];
+  }, [tasks, filterQuery]);
+
   const scheduled = useMemo(
-    () => tasks.filter((task) => Boolean(task.startDate)),
-    [tasks]
+    () => filteredTasks.filter((task) => Boolean(task.startDate)),
+    [filteredTasks]
   );
   const unscheduled = useMemo(
-    () => tasks.filter((task) => !task.startDate),
-    [tasks]
+    () => filteredTasks.filter((task) => !task.startDate && !task.completed),
+    [filteredTasks]
   );
 
   const [anchor, setAnchor] = useState<Date>(() => {
@@ -442,31 +459,57 @@ export function TimelineView({ tasks, onSelectTask, onUpdateTask, isLoading }: T
         </div>
       </div>
 
-      {/* Unscheduled tray */}
+      {/* Filters Bar */}
+      <div className="border-b border-[var(--app-border)] bg-[var(--app-panel)]/80 px-4 py-2 backdrop-blur">
+        <TaskFiltersBar
+          query={filterQuery}
+          onQueryChange={setFilterQuery}
+          lists={context?.lists}
+          tags={context?.tags}
+        />
+      </div>
+
+      {/* Unscheduled tray (collapsible, completed hidden by default) */}
       {unscheduled.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-[var(--app-border)] bg-[var(--app-panel)]/50 px-4 py-2">
-          <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--app-muted)]">
-            <Plus className="h-3 w-3" />
-            Unscheduled
-          </span>
-          {unscheduled.map((task) => (
+        <div className="border-b border-[var(--app-border)] bg-[var(--app-panel)]/50 px-4 py-2">
+          <div className="flex items-center justify-between">
             <button
-              key={task.id}
               type="button"
-              onClick={() => onSelectTask(task.id)}
-              className="group flex max-w-[220px] items-center gap-1.5 rounded-[3px] border border-[var(--app-border)] bg-[var(--app-panel)] px-2 py-0.5 text-xs text-[var(--app-text)] transition-colors hover:bg-[var(--app-hover)]"
+              onClick={() => setIsUnscheduledOpen(!isUnscheduledOpen)}
+              className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--app-muted)] hover:text-[var(--app-text)] transition-colors cursor-pointer"
             >
-              <span
-                className="h-1.5 w-1.5 shrink-0 rounded-full"
-                style={{ backgroundColor: barColor(task) }}
-              />
-              <span
-                className={`truncate ${ task.completed ? "line-through opacity-60" : "" }`}
-              >
-                {task.title}
+              {isUnscheduledOpen ? (
+                <ChevronDown className="h-3 w-3" />
+              ) : (
+                <ChevronRight className="h-3 w-3" />
+              )}
+              <span>Unscheduled Tasks</span>
+              <span className="rounded-full bg-[var(--app-panel-alt)] px-1.5 text-[10px] font-bold">
+                {unscheduled.length}
               </span>
             </button>
-          ))}
+          </div>
+
+          {isUnscheduledOpen && (
+            <div className="flex flex-wrap items-center gap-2 pt-2 animate-in fade-in duration-150">
+              {unscheduled.map((task) => (
+                <button
+                  key={task.id}
+                  type="button"
+                  onClick={() => onSelectTask(task.id)}
+                  className="group flex max-w-[220px] items-center gap-1.5 rounded-[3px] border border-[var(--app-border)] bg-[var(--app-panel)] px-2 py-0.5 text-xs text-[var(--app-text)] transition-colors hover:bg-[var(--app-hover)] cursor-pointer"
+                >
+                  <span
+                    className="h-1.5 w-1.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: barColor(task) }}
+                  />
+                  <span className="truncate">
+                    {task.title}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

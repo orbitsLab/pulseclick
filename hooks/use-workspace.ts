@@ -767,6 +767,17 @@ export function useWorkspace(filters: {
           } else {
             nextKanbanStatus = "TODO";
           }
+        } else if (updates.subtasks && Array.isArray(updates.subtasks) && updates.completed === undefined) {
+          const allDone = updates.subtasks.length > 0 && updates.subtasks.every((s: any) => Boolean(s.completed));
+          if (allDone && !t.completed) {
+            nextCompleted = true;
+            nextCompletedAt = t.completedAt || new Date().toISOString();
+            nextKanbanStatus = "DONE";
+          } else if (!allDone && t.completed && updates.subtasks.length > 0) {
+            nextCompleted = false;
+            nextCompletedAt = null;
+            nextKanbanStatus = "TODO";
+          }
         }
 
         return {

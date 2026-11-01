@@ -36,6 +36,10 @@ import {
   ContextMenuItem,
   ContextMenuSeparator,
 } from "@/components/ui/context-menu";
+import { TaskFiltersBar } from "./task-filters-bar";
+import { filterTasks } from "@/lib/task-filter-engine";
+import { createFilterQuery, createFilterRule } from "@/components/reui/filters/filters-query";
+import type { FilterQuery } from "@/components/reui/filters/filters-types";
 
 export function TaskListSkeleton({ count = 5 }: { count?: number }) {
   return (
@@ -162,7 +166,97 @@ export function TaskListView(props: TaskListViewProps = {}) {
   }, [isCompletedView]);
 
   // Sorting
-  const sortedTasks = [...tasks].sort((a, b) => {
+  const getDefaultQuery = (view?: string): FilterQuery => {
+    if (view === "today") {
+      return createFilterQuery([
+        createFilterRule({
+          id: "rule-today",
+          path: ["dueDate"],
+          operator: "is",
+          value: { relative: { unit: "day", offset: 0 } },
+        }),
+      ]);
+    }
+    if (view === "tomorrow") {
+      return createFilterQuery([
+        createFilterRule({
+          id: "rule-tomorrow",
+          path: ["dueDate"],
+          operator: "is",
+          value: { relative: { unit: "day", offset: 1 } },
+        }),
+      ]);
+    }
+    if (view === "next7Days") {
+      return createFilterQuery([
+        createFilterRule({
+          id: "rule-next7",
+          path: ["dueDate"],
+          operator: "between",
+          value: [
+            { relative: { unit: "day", offset: 0 } },
+            { relative: { unit: "day", offset: 6 } },
+          ],
+        }),
+      ]);
+    }
+    if (view === "important") {
+      return createFilterQuery([
+        createFilterRule({
+          id: "rule-important",
+          path: ["priority"],
+          operator: "is_any_of",
+          value: ["high", "medium"],
+        }),
+      ]);
+    }
+    return createFilterQuery([]);
+  };
+
+  const [filterQuery, setFilterQuery] = useState<FilterQuery>(() =>
+    getDefaultQuery(context?.activeView)
+  );
+
+  React.useEffect(() => {
+    setFilterQuery(getDefaultQuery(context?.activeView));
+  }, [context?.activeView]);
+
+  // Keyboard shortcut: Delete or Backspace to delete selected task
+  React.useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Delete" || e.key === "Backspace") {
+        const target = e.target as HTMLElement | null;
+        if (
+          target &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.isContentEditable)
+        ) {
+          return;
+        }
+
+        if (selectedTaskId) {
+          const targetTask = tasks.find((t) => t.id === selectedTaskId);
+          if (targetTask) {
+            e.preventDefault();
+            setTaskToDelete(targetTask);
+          }
+        } else if (selectedTaskIds.length > 0 && onBatchAction) {
+          e.preventDefault();
+          onBatchAction({ taskIds: selectedTaskIds, action: "delete" });
+        }
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedTaskId, selectedTaskIds, tasks, onBatchAction]);
+
+  // Apply ReUI filter query
+  const filteredTasks = filterTasks(tasks, filterQuery);
+
+  // Sorting
+  const sortedTasks = [...filteredTasks].sort((a, b) => {
     if (sortBy === "date") {
       if (!a.dueDate) return 1;
       if (!b.dueDate) return -1;
@@ -448,6 +542,24 @@ export function TaskListView(props: TaskListViewProps = {}) {
                   {task.list.name}
                 </span>
               )}
+
+              {(() => {
+                const group = task.group || (context?.taskGroups || []).find((g) => g.id === task.groupId);
+                if (!group) return null;
+                return (
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium border"
+                    style={{
+                      backgroundColor: `${group.color || "#4772fa"}20`,
+                      borderColor: `${group.color || "#4772fa"}40`,
+                      color: group.color || "var(--app-text)",
+                    }}
+                  >
+                    <Folder className="h-2.5 w-2.5" />
+                    {group.name}
+                  </span>
+                );
+              })()}
 
               {schedule && (
                 <span
@@ -812,6 +924,15 @@ export function TaskListView(props: TaskListViewProps = {}) {
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden relative">
+      {/* ReUI Task Filters Bar */}
+      <TaskFiltersBar
+        query={filterQuery}
+        onQueryChange={setFilterQuery}
+        lists={context?.lists}
+        tags={context?.tags}
+        className="mb-2 px-1"
+      />
+
       {/* Control bar: Sort & Group By & Select All */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-2 app-label text-[var(--app-muted)] border-b border-[var(--app-border)]/80 mb-2">
         <div className="flex items-center gap-2">
