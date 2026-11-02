@@ -25,6 +25,7 @@ import {
   Pencil,
   MoreHorizontal,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Minus,
   SkipForward,
@@ -38,7 +39,7 @@ import {
   LineChart,
 } from "lucide-react";
 import { Habit, HabitSection } from "@/hooks/use-workspace";
-import { getTodayISO, getMondayOfWeek, getWeekDays, addDays } from "@/lib/date-utils";
+import { getTodayISO, getMondayOfWeek, getWeekDays, addDays, formatWeekRange } from "@/lib/date-utils";
 import { WorkspaceContext } from "@/context/workspace-context";
 import { DeleteConfirmDialog } from "./delete-confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -141,8 +142,22 @@ export function HabitView(props: HabitViewProps = {}) {
   const onDeleteHabitSection = context?.deleteHabitSection ?? (async () => {});
 
   const today = getTodayISO();
-  const weekMonday = getMondayOfWeek(today);
-  const weekDays = getWeekDays(weekMonday);
+  const currentWeekMonday = useMemo(() => getMondayOfWeek(today), [today]);
+  const [selectedWeekMonday, setSelectedWeekMonday] = useState(currentWeekMonday);
+  const isCurrentWeek = selectedWeekMonday === currentWeekMonday;
+  const weekDays = useMemo(() => getWeekDays(selectedWeekMonday), [selectedWeekMonday]);
+
+  const handlePrevWeek = () => {
+    setSelectedWeekMonday((prev) => addDays(prev, -7));
+  };
+
+  const handleNextWeek = () => {
+    setSelectedWeekMonday((prev) => addDays(prev, 7));
+  };
+
+  const handleTodayWeek = () => {
+    setSelectedWeekMonday(currentWeekMonday);
+  };
   const isInitialLoading =
     (context?.isInitialLoadingHabits ||
       (context?.isLoadingHabits && !context?.hasLoadedHabitsOnce)) &&
@@ -575,6 +590,57 @@ export function HabitView(props: HabitViewProps = {}) {
               </div>
             </div>
           )}
+
+          {/* Week Navigation Toolbar */}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[var(--app-border)] bg-[var(--app-panel)] px-3 py-2">
+            <div className="flex items-center gap-2">
+              <div className="flex items-center rounded-[4px] border border-[var(--app-border)] bg-[var(--app-panel-alt)] p-0.5">
+                <button
+                  type="button"
+                  onClick={handlePrevWeek}
+                  aria-label="Previous week"
+                  title="Navigate to previous week"
+                  className="rounded-[3px] p-1 text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)] transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNextWeek}
+                  aria-label="Next week"
+                  title="Navigate to next week"
+                  className="rounded-[3px] p-1 text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)] transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleTodayWeek}
+                disabled={isCurrentWeek}
+                className={`h-6.5 rounded-[4px] border px-2 text-xs font-medium transition-colors ${
+                  isCurrentWeek
+                    ? "border-[var(--app-border)] bg-[var(--app-panel-alt)] text-[var(--app-muted)] opacity-60 cursor-default"
+                    : "border-[var(--app-accent)]/40 bg-[var(--app-accent-tag-bg)] text-[var(--app-accent-text)] hover:bg-[var(--app-accent)] hover:text-white cursor-pointer"
+                }`}
+                title={isCurrentWeek ? "Currently viewing this week" : "Jump to current week"}
+              >
+                This Week
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-[var(--app-text)] tracking-tight">
+                {formatWeekRange(selectedWeekMonday)}
+              </span>
+              {!isCurrentWeek && (
+                <span className="rounded-[3px] bg-amber-500/10 px-1.5 py-0.5 app-meta font-medium text-amber-500 border border-amber-500/20">
+                  {selectedWeekMonday < currentWeekMonday ? "Past Week" : "Future Week"}
+                </span>
+              )}
+            </div>
+          </div>
 
           {/* Main Habits Container */}
           <div className="flex-1 space-y-6 overflow-y-auto pr-1">
@@ -1294,108 +1360,10 @@ function HabitRow({
         </div>
       </div>
 
-      {/* Middle/Right: Numeric Goal Progress OR 7-Day Week Check-ins */}
+      {/* Middle/Right: Controls, Numeric Goal Progress OR 7-Day Week Check-ins, and More Action */}
       <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto justify-end overflow-x-auto py-1 px-1">
-        {isNumeric ? (
-          <div className="flex items-center gap-2">
-            {/* Numeric Progress Capsule */}
-            <div className="flex flex-col items-end gap-1">
-              <div className="flex items-center gap-1.5">
-                <span className="app-label font-bold text-[var(--app-text)]">
-                  {currentVal} / {targetVal} {habit.goalUnit || ""}
-                </span>
-                <span className="app-meta font-medium text-[var(--app-muted)]">
-                  ({numericProgressPct}%)
-                </span>
-              </div>
-
-              {/* Progress bar */}
-              <div className="h-1.5 w-28 overflow-hidden rounded-full bg-[var(--app-panel-alt)] border border-[var(--app-border)]/50">
-                <div
-                  className="h-full rounded-full transition-all duration-300"
-                  style={{
-                    width: `${numericProgressPct}%`,
-                    backgroundColor: habit.color || "var(--app-accent)",
-                  }}
-                />
-              </div>
-            </div>
-
-            {/* Smart Tap Quick +1 Button */}
-            <button
-              type="button"
-              onClick={() => {
-                const nextVal = currentVal + 1;
-                onLogValue(habit, today, nextVal, todayLog?.note);
-              }}
-              title="Quick +1 increment"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--app-border)] bg-[var(--app-panel-alt)] text-[var(--app-text)] hover:border-[var(--app-accent)] active:scale-90 transition-all font-bold app-label"
-            >
-              +1
-            </button>
-
-            {/* Tap to edit exact quantity & add note */}
-            <button
-              type="button"
-              onClick={() => onLogValue(habit, today, currentVal, todayLog?.note)}
-              title="Set exact amount or add note"
-              className="flex h-8 items-center gap-1 px-2.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-panel-alt)] text-[var(--app-muted)] hover:text-white hover:border-[var(--app-accent)] transition-all app-meta font-medium"
-            >
-              <Pencil className="h-3 w-3" />
-              <span>Log</span>
-            </button>
-          </div>
-        ) : (
-          /* Boolean Habit: 7-Day week check-in circles (Mon-Sun) */
-          <div className="flex items-center gap-1.5 py-1 px-0.5">
-            {weekDays.map((day) => {
-              const log = habit.logs?.find((l) => l.date === day.iso);
-              const isChecked = log?.completed || log?.status === "COMPLETED";
-              const isSkipped = log?.status === "SKIPPED";
-              const isToday = day.iso === today;
-
-              return (
-                <div key={day.iso} className="flex flex-col items-center gap-1">
-                  <span className="app-overline font-semibold text-[var(--app-muted)] app-meta">
-                    {day.shortName[0]}
-                  </span>
-                  <div className="p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => onToggleCheck({ habitId: habit.id, date: day.iso })}
-                      title={`${day.shortName} (${day.iso}) - ${
-                        isSkipped
-                          ? "Skipped (Streak protected)"
-                          : isChecked
-                          ? "Completed - click to toggle"
-                          : "Not checked - click to check in"
-                      }`}
-                      className={`flex h-7 w-7 items-center justify-center rounded-full border transition-all active:scale-90 ${
-                        isChecked
-                          ? "border-transparent text-white shadow-xs font-bold"
-                          : isSkipped
-                          ? "border-amber-500/50 bg-amber-500/10 text-amber-500"
-                          : "border-[var(--app-border)] bg-[var(--app-panel-alt)] hover:border-[var(--app-border)] dark:border-[var(--app-border)]"
-                      } ${isToday ? "ring-2 ring-[var(--app-accent)] ring-offset-2 ring-offset-[var(--app-panel)]" : ""}`}
-                      style={{
-                        backgroundColor: isChecked ? habit.color || "var(--app-accent)" : undefined,
-                      }}
-                    >
-                      {isChecked ? (
-                        <Check className="h-3.5 w-3.5 stroke-[3]" />
-                      ) : isSkipped ? (
-                        <Minus className="h-3.5 w-3.5 stroke-[2.5]" />
-                      ) : null}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Action Controls: Other buttons on left of streak -> Streak -> More action button on right */}
-        <div className="flex items-center gap-1.5 pl-1 border-l border-[var(--app-border)]/60">
+        {/* Left of weekly checks: Quick actions & Streak badge */}
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => onViewStats?.(habit)}
@@ -1433,8 +1401,121 @@ function HabitRow({
             <Flame className="h-3 w-3 fill-current" />
             <span>{habit.streak}d</span>
           </span>
+        </div>
 
-          {/* Three-dots Dropdown Menu on the right of streak */}
+        {/* Weekly checks OR Numeric progress */}
+        <div className="shrink-0">
+          {isNumeric ? (
+            <div className="flex items-center gap-2">
+              {/* Numeric Progress Capsule */}
+              <div className="flex flex-col items-end gap-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="app-label font-bold text-[var(--app-text)]">
+                    {currentVal} / {targetVal} {habit.goalUnit || ""}
+                  </span>
+                  <span className="app-meta font-medium text-[var(--app-muted)]">
+                    ({numericProgressPct}%)
+                  </span>
+                </div>
+
+                {/* Progress bar */}
+                <div className="h-1.5 w-28 overflow-hidden rounded-full bg-[var(--app-panel-alt)] border border-[var(--app-border)]/50">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{
+                      width: `${numericProgressPct}%`,
+                      backgroundColor: habit.color || "var(--app-accent)",
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Smart Tap Quick +1 Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  const nextVal = currentVal + 1;
+                  onLogValue(habit, today, nextVal, todayLog?.note);
+                }}
+                title="Quick +1 increment"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--app-border)] bg-[var(--app-panel-alt)] text-[var(--app-text)] hover:border-[var(--app-accent)] active:scale-90 transition-all font-bold app-label"
+              >
+                +1
+              </button>
+
+              {/* Tap to edit exact quantity & add note */}
+              <button
+                type="button"
+                onClick={() => onLogValue(habit, today, currentVal, todayLog?.note)}
+                title="Set exact amount or add note"
+                className="flex h-8 items-center gap-1 px-2.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-panel-alt)] text-[var(--app-muted)] hover:text-white hover:border-[var(--app-accent)] transition-all app-meta font-medium"
+              >
+                <Pencil className="h-3 w-3" />
+                <span>Log</span>
+              </button>
+            </div>
+          ) : (
+            /* Boolean Habit: 7-Day week check-in circles (Mon-Sun) */
+            <div className="flex items-center gap-1.5 py-1 px-0.5">
+              {weekDays.map((day) => {
+                const log = habit.logs?.find((l) => l.date === day.iso);
+                const isChecked = log?.completed || log?.status === "COMPLETED";
+                const isSkipped = log?.status === "SKIPPED";
+                const isToday = day.iso === today;
+                const isFuture = day.iso > today;
+
+                return (
+                  <div key={day.iso} className="flex flex-col items-center gap-1">
+                    <span className="app-overline font-semibold text-[var(--app-muted)] app-meta">
+                      {day.shortName[0]}
+                    </span>
+                    <div className="p-0.5">
+                      <button
+                        type="button"
+                        disabled={isFuture}
+                        onClick={() => !isFuture && onToggleCheck({ habitId: habit.id, date: day.iso })}
+                        title={
+                          isFuture
+                            ? `${day.shortName} (${day.iso}) - Future date (cannot check in advance)`
+                            : `${day.shortName} (${day.iso}) - ${
+                                isSkipped
+                                  ? "Skipped (Streak protected)"
+                                  : isChecked
+                                  ? "Completed - click to toggle"
+                                  : "Not checked - click to check in"
+                              }`
+                        }
+                        className={`flex h-7 w-7 items-center justify-center rounded-full border transition-all ${
+                          isFuture
+                            ? "opacity-30 cursor-not-allowed border-[var(--app-border)] bg-[var(--app-panel-alt)]/50"
+                            : `active:scale-90 cursor-pointer ${
+                                isChecked
+                                  ? "border-transparent text-white shadow-xs font-bold"
+                                  : isSkipped
+                                  ? "border-amber-500/50 bg-amber-500/10 text-amber-500"
+                                  : "border-[var(--app-border)] bg-[var(--app-panel-alt)] hover:border-[var(--app-border)] dark:border-[var(--app-border)]"
+                              }`
+                        } ${isToday ? "ring-2 ring-[var(--app-accent)] ring-offset-2 ring-offset-[var(--app-panel)]" : ""}`}
+                        style={{
+                          backgroundColor: isChecked ? habit.color || "var(--app-accent)" : undefined,
+                        }}
+                      >
+                        {isChecked ? (
+                          <Check className="h-3.5 w-3.5 stroke-[3]" />
+                        ) : isSkipped ? (
+                          <Minus className="h-3.5 w-3.5 stroke-[2.5]" />
+                        ) : null}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Right side of weekly check: ONLY the "More actions" dropdown */}
+        <div className="flex items-center shrink-0 pl-1 border-l border-[var(--app-border)]/60">
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
