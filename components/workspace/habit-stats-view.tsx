@@ -12,13 +12,64 @@ import {
   Sparkles,
 } from "lucide-react";
 import { HabitAnalyticsData } from "@/hooks/use-workspace";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface HabitStatsViewProps {
   analytics: HabitAnalyticsData | null;
   isLoading?: boolean;
 }
 
+export function HabitStatsSkeleton() {
+  return (
+    <div className="space-y-4">
+      {/* KPI Cards Skeleton */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="rounded-[6px] border border-[var(--app-border)] bg-[var(--app-panel)] p-3.5 space-y-2">
+            <Skeleton className="h-2.5 w-24 rounded bg-[var(--app-hover)]/70" />
+            <Skeleton className="h-7 w-16 rounded bg-[var(--app-hover)]" />
+            <Skeleton className="h-2.5 w-28 rounded bg-[var(--app-hover)]/50" />
+          </div>
+        ))}
+      </div>
+
+      {/* Chart Grids Skeleton */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="rounded-[8px] border border-[var(--app-border)] bg-[var(--app-panel)] p-4 sm:p-5 space-y-3">
+          <Skeleton className="h-4 w-40 rounded bg-[var(--app-hover)]" />
+          <Skeleton className="h-3 w-56 rounded bg-[var(--app-hover)]/60" />
+          <div className="pt-6 flex items-end justify-between gap-2 h-44">
+            {Array.from({ length: 7 }).map((_, i) => (
+              <div key={i} className="flex-1 flex flex-col items-center gap-2">
+                <Skeleton className="w-full rounded bg-[var(--app-hover)]" style={{ height: `${30 + (i % 4) * 25}%` }} />
+                <Skeleton className="h-2.5 w-6 rounded bg-[var(--app-hover)]/50" />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-[8px] border border-[var(--app-border)] bg-[var(--app-panel)] p-4 sm:p-5 space-y-3">
+          <Skeleton className="h-4 w-40 rounded bg-[var(--app-hover)]" />
+          <Skeleton className="h-3 w-56 rounded bg-[var(--app-hover)]/60" />
+          <div className="pt-6 flex items-end justify-between gap-1.5 h-44">
+            {Array.from({ length: 12 }).map((_, i) => (
+              <div key={i} className="flex-1 flex flex-col items-center gap-1.5">
+                <Skeleton className="w-full rounded bg-[var(--app-hover)]" style={{ height: `${20 + (i % 5) * 18}%` }} />
+                <Skeleton className="h-2.5 w-4 rounded bg-[var(--app-hover)]/50" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function HabitStatsView({ analytics, isLoading }: HabitStatsViewProps) {
+  if (isLoading || !analytics) {
+    return <HabitStatsSkeleton />;
+  }
+
   const stats = analytics?.stats;
   const perHabitStats = stats?.perHabitStats || [];
   const dayOfWeekDistribution = stats?.dayOfWeekDistribution || [];

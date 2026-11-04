@@ -81,19 +81,83 @@ export async function GET(req: Request) {
     const heatmap: any[] = [];
     const cursor = new Date(oneYearAgoDate);
     const end = new Date(todayDate);
+    const targetSingleHabit = filterHabitId !== "all" ? habitMap.get(filterHabitId) : null;
 
     while (cursor <= end) {
       const curIso = iso(cursor);
       const dayLogs = logsByDate.get(curIso) || [];
       const completedLogs = dayLogs.filter((l) => l.completed || l.status === "COMPLETED");
-      const count = completedLogs.length;
-
-      // Intensity level (0 to 4)
+      let count = completedLogs.length;
       let intensity = 0;
-      if (count >= 5) intensity = 4;
-      else if (count >= 3) intensity = 3;
-      else if (count >= 2) intensity = 2;
-      else if (count >= 1) intensity = 1;
+
+      if (targetSingleHabit) {
+        const singleLog = dayLogs.find((l) => l.habitId === targetSingleHabit.id);
+        const isDone = Boolean(singleLog && (singleLog.completed || singleLog.status === "COMPLETED"));
+
+        if (targetSingleHabit.goalType === "BOOLEAN") {
+          // Check-in habit: full bright (4) if done, otherwise does not show (0)
+          if (isDone) {
+            intensity = 4;
+            count = 1;
+          } else {
+            intensity = 0;
+            count = 0;
+          }
+        } else {
+          // Numeric target habit: graduated density according to completion
+          const targetVal = targetSingleHabit.goalValue || 1;
+          const currentVal = singleLog?.value ?? (isDone ? targetVal : 0);
+          const ratio = targetVal > 0 ? currentVal / targetVal : (isDone ? 1 : 0);
+
+          if (ratio <= 0) {
+            intensity = 0;
+            count = 0;
+          } else if (ratio <= 0.25) {
+            intensity = 1;
+            count = 1;
+          } else if (ratio <= 0.50) {
+            intensity = 2;
+            count = 1;
+          } else if (ratio <= 0.75) {
+            intensity = 3;
+            count = 1;
+          } else {
+            intensity = 4;
+            count = 1;
+          }
+        }
+      } else {
+        // Combined all habits: graduated based on percentage of daily habits completed
+        if (allHabits.length > 0) {
+          let dailyScoreSum = 0;
+          allHabits.forEach((h) => {
+            const hLog = dayLogs.find((l) => l.habitId === h.id);
+            const isDone = Boolean(hLog && (hLog.completed || hLog.status === "COMPLETED"));
+            if (h.goalType === "BOOLEAN") {
+              if (isDone) dailyScoreSum += 1;
+            } else {
+              const targetVal = h.goalValue || 1;
+              const val = hLog?.value ?? (isDone ? targetVal : 0);
+              dailyScoreSum += Math.min(1, Math.max(0, val / targetVal));
+            }
+          });
+
+          const dailyCompletionPct = dailyScoreSum / allHabits.length;
+          if (dailyCompletionPct <= 0) {
+            intensity = 0;
+          } else if (dailyCompletionPct <= 0.25) {
+            intensity = 1;
+          } else if (dailyCompletionPct <= 0.50) {
+            intensity = 2;
+          } else if (dailyCompletionPct <= 0.75) {
+            intensity = 3;
+          } else {
+            intensity = 4;
+          }
+        } else {
+          intensity = 0;
+        }
+      }
 
       heatmap.push({
         date: curIso,

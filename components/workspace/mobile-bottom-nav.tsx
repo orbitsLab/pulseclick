@@ -29,6 +29,7 @@ interface MobileBottomNavProps {
   onOpenThemePicker?: () => void;
   user: { email: string; name?: string | null } | null;
   onLogout: () => void;
+  sidebarModules?: string[];
 }
 
 export function MobileBottomNav({
@@ -39,17 +40,18 @@ export function MobileBottomNav({
   onOpenThemePicker,
   user,
   onLogout,
+  sidebarModules,
 }: MobileBottomNavProps) {
   const [isMoreOpen, setIsMoreOpen] = useState(false);
 
-  const coreModules: { id: WorkspaceModule; label: string; icon: React.ReactNode }[] = [
+  const allCoreModules: { id: WorkspaceModule; label: string; icon: React.ReactNode }[] = [
     { id: "tasks", label: "Tasks", icon: <CheckSquare className="h-5 w-5" /> },
     { id: "calendar", label: "Calendar", icon: <CalendarIcon className="h-5 w-5" /> },
     { id: "habits", label: "Habits", icon: <Flame className="h-5 w-5" /> },
     { id: "pomodoro", label: "Focus", icon: <Timer className="h-5 w-5" /> },
   ];
 
-  const moreModules: { id: WorkspaceModule; label: string; description: string; icon: React.ReactNode }[] = [
+  const allMoreModules: { id: WorkspaceModule; label: string; description: string; icon: React.ReactNode }[] = [
     {
       id: "timeline",
       label: "Timeline",
@@ -81,6 +83,14 @@ export function MobileBottomNav({
       icon: <Settings2 className="h-5 w-5 text-sky-400" />,
     },
   ];
+
+  const coreModules = sidebarModules && sidebarModules.length > 0
+    ? allCoreModules.filter((m) => sidebarModules.includes(m.id))
+    : allCoreModules;
+
+  const moreModules = sidebarModules && sidebarModules.length > 0
+    ? allMoreModules.filter((m) => m.id === "settings" || sidebarModules.includes(m.id))
+    : allMoreModules;
 
   const isMoreActive = !coreModules.some((m) => m.id === activeModule);
 

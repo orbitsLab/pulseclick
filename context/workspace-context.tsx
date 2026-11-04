@@ -193,7 +193,7 @@ export interface WorkspaceContextType {
   }) => Promise<any>;
   updateCountdown: (params: { id: string } & Partial<Countdown>) => Promise<any>;
   deleteCountdown: (id: string) => Promise<any>;
-  updateSettings: (updates: { themeId?: string; timezone?: string }) => Promise<any>;
+  updateSettings: (updates: { themeId?: string; timezone?: string; sidebarModules?: string[] }) => Promise<any>;
   addReminder: (input: {
     taskId: string;
     type: string;

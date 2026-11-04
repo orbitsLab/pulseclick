@@ -37,6 +37,7 @@ interface ModuleRailProps {
   user: { email: string; name?: string | null } | null;
   onLogout: () => void;
   onOpenThemePicker?: () => void;
+  sidebarModules?: string[];
 }
 
 export function ModuleRail({
@@ -47,8 +48,9 @@ export function ModuleRail({
   user,
   onLogout,
   onOpenThemePicker,
+  sidebarModules,
 }: ModuleRailProps) {
-  const modules: { id: WorkspaceModule; label: string; shortcut: string; icon: React.ReactNode }[] = [
+  const allModules: { id: WorkspaceModule; label: string; shortcut: string; icon: React.ReactNode }[] = [
     { id: "tasks", label: "Tasks", shortcut: "1", icon: <CheckSquare className="h-4.5 w-4.5" /> },
     { id: "calendar", label: "Calendar", shortcut: "2", icon: <CalendarIcon className="h-4.5 w-4.5" /> },
     { id: "timeline", label: "Timeline", shortcut: "3", icon: <GanttChartSquare className="h-4.5 w-4.5" /> },
@@ -59,6 +61,10 @@ export function ModuleRail({
     { id: "statistics", label: "Statistics", shortcut: "8", icon: <BarChart3 className="h-4.5 w-4.5" /> },
     { id: "settings", label: "Settings", shortcut: "9", icon: <Settings2 className="h-4.5 w-4.5" /> },
   ];
+
+  const modules = sidebarModules && sidebarModules.length > 0
+    ? allModules.filter((m) => m.id === "settings" || sidebarModules.includes(m.id))
+    : allModules;
 
   return (
     <aside className="hidden md:flex flex-col items-center justify-between border-r border-[var(--app-border)] bg-[var(--app-rail)] py-3 px-1.5 text-[var(--app-muted)] select-none z-30 w-14 flex-shrink-0">

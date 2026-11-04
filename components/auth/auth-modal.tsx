@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { LogIn, UserPlus, Lock, Mail, User as UserIcon, Sparkles } from "lucide-react";
+import { LogIn, UserPlus, Lock, Mail, User as UserIcon, Sparkles, Eye, EyeOff } from "lucide-react";
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -15,6 +15,7 @@ export function AuthModal({ isOpen }: AuthModalProps) {
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -159,16 +160,24 @@ export function AuthModal({ isOpen }: AuthModalProps) {
               Password
             </label>
             <div className="relative">
-              <Lock className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[var(--app-muted)]" />
+              <Lock className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[var(--app-muted)] pointer-events-none" />
               <input
-                type="password"
+                type={showPassword ? "text" : "password"}
                 required
                 minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded-[4px] border border-[var(--app-border)] bg-[var(--app-canvas)] pl-9 pr-3 py-1.5 text-xs text-[var(--app-text)] placeholder-[var(--app-muted)] focus:border-[var(--app-accent)] focus:outline-none"
+                className="w-full rounded-[4px] border border-[var(--app-border)] bg-[var(--app-canvas)] pl-9 pr-9 py-1.5 text-xs text-[var(--app-text)] placeholder-[var(--app-muted)] focus:border-[var(--app-accent)] focus:outline-none"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-2.5 top-2 text-[var(--app-muted)] hover:text-[var(--app-text)] transition-colors cursor-pointer p-0.5 rounded"
+              >
+                {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              </button>
             </div>
           </div>
 

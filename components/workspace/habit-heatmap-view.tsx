@@ -12,6 +12,7 @@ import {
   StickyNote,
 } from "lucide-react";
 import { Habit, HabitAnalyticsData, HeatmapDay } from "@/hooks/use-workspace";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface HabitHeatmapViewProps {
   analytics: HabitAnalyticsData | null;
@@ -19,6 +20,72 @@ interface HabitHeatmapViewProps {
   selectedHabitId: string;
   onSelectHabitId: (id: string) => void;
   isLoading?: boolean;
+}
+
+export function HabitHeatmapSkeleton() {
+  return (
+    <div className="space-y-4">
+      {/* Top Filter and Highlights Skeleton */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[var(--app-border)] bg-[var(--app-panel)] p-3.5 sm:p-4">
+        <div className="space-y-1.5">
+          <Skeleton className="h-4 w-44 rounded bg-[var(--app-hover)]" />
+          <Skeleton className="h-3 w-72 rounded bg-[var(--app-hover)]/60" />
+        </div>
+        <Skeleton className="h-7 w-36 rounded bg-[var(--app-hover)]" />
+      </div>
+
+      {/* KPI Stat Cards Skeleton */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="rounded-[6px] border border-[var(--app-border)] bg-[var(--app-panel)] p-3 space-y-2">
+            <Skeleton className="h-2.5 w-20 rounded bg-[var(--app-hover)]/70" />
+            <Skeleton className="h-6 w-16 rounded bg-[var(--app-hover)]" />
+            <Skeleton className="h-2.5 w-24 rounded bg-[var(--app-hover)]/50" />
+          </div>
+        ))}
+      </div>
+
+      {/* Heatmap Matrix Surface Skeleton */}
+      <div className="rounded-[8px] border border-[var(--app-border)] bg-[var(--app-panel)] p-4 sm:p-5 overflow-hidden">
+        <div className="overflow-x-auto pb-4">
+          <div className="min-w-[760px] space-y-3">
+            <div className="flex gap-8 pl-8">
+              {Array.from({ length: 12 }).map((_, idx) => (
+                <Skeleton key={idx} className="h-3 w-6 rounded bg-[var(--app-hover)]/60" />
+              ))}
+            </div>
+
+            <div className="flex gap-2">
+              <div className="flex flex-col justify-between py-0.5 w-6 shrink-0 space-y-2">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <Skeleton key={i} className="h-2.5 w-4 rounded bg-[var(--app-hover)]/50" />
+                ))}
+              </div>
+
+              <div className="flex gap-1.5 flex-1">
+                {Array.from({ length: 40 }).map((_, col) => (
+                  <div key={col} className="flex flex-col gap-1.5">
+                    {Array.from({ length: 7 }).map((_, row) => (
+                      <Skeleton
+                        key={row}
+                        className="h-3 w-3 rounded-xs bg-[var(--app-hover)]/40"
+                        style={{ opacity: 0.3 + ((col * 7 + row) % 5) * 0.15 }}
+                      />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-4 mt-4 border-t border-[var(--app-border)]/60">
+              <Skeleton className="h-3 w-48 rounded bg-[var(--app-hover)]/60" />
+              <Skeleton className="h-3 w-32 rounded bg-[var(--app-hover)]/60" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 const MONTH_NAMES = [
@@ -111,14 +178,18 @@ export function HabitHeatmapView({
 
   const getIntensityStyle = (intensity: number) => {
     if (intensity === 0) {
-      return { backgroundColor: "var(--app-panel-alt)", opacity: 0.5 };
+      return { backgroundColor: "var(--app-panel-alt)", opacity: 0.35 };
     }
-    const opacities = [0.15, 0.35, 0.65, 0.95];
+    const opacities = [0.25, 0.50, 0.75, 1.0];
     return {
       backgroundColor: themeColor,
-      opacity: opacities[Math.min(3, intensity - 1)],
+      opacity: opacities[Math.min(3, Math.max(0, intensity - 1))],
     };
   };
+
+  if (isLoading || (!analytics && heatmapData.length === 0)) {
+    return <HabitHeatmapSkeleton />;
+  }
 
   return (
     <div className="space-y-4">

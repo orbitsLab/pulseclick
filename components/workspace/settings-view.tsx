@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { cn } from "@/lib/utils";
 import {
   CalendarPlus,
   Globe2,
@@ -11,16 +12,37 @@ import {
   Palette,
   Folder,
   Check,
+  LayoutGrid,
+  CheckSquare,
+  Calendar as CalendarIcon,
+  Flame,
+  Grid2x2,
+  Timer,
+  GanttChartSquare,
+  BarChart3,
+  TimerReset,
+  Settings2,
 } from "lucide-react";
 import { CalendarSubscription, TaskList } from "@/hooks/use-workspace";
 import { LIST_BACKGROUNDS, THEMES, getTheme } from "@/lib/themes";
 import { notify } from "@/components/ui/toast";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldTitle,
+} from "@/components/ui/field";
+import { WorkspaceModule } from "./module-rail";
 
 export interface SettingsViewProps {
   subscriptions: CalendarSubscription[];
   lists: TaskList[];
   timezone: string;
   themeId: string;
+  sidebarModules?: string[];
   onAddSubscription: (input: {
     name: string;
     url: string;
@@ -29,7 +51,7 @@ export interface SettingsViewProps {
   }) => void | Promise<void>;
   onDeleteSubscription: (id: string) => void | Promise<void>;
   onSyncSubscription: (id: string) => void | Promise<void>;
-  onUpdateSettings: (updates: { themeId?: string; timezone?: string }) => void | Promise<void>;
+  onUpdateSettings: (updates: { themeId?: string; timezone?: string; sidebarModules?: string[] }) => void | Promise<void>;
   onUpdateList: (list: {
     id: string;
     name?: string;
@@ -40,6 +62,30 @@ export interface SettingsViewProps {
   onOpenThemePicker?: () => void;
   isSyncing?: boolean;
 }
+
+const DEFAULT_SIDEBAR_MODULES: WorkspaceModule[] = [
+  "tasks",
+  "calendar",
+  "timeline",
+  "habits",
+  "matrix",
+  "pomodoro",
+  "countdown",
+  "statistics",
+  "settings",
+];
+
+const MODULE_OPTIONS: { id: WorkspaceModule; label: string; description: string; icon: React.ReactNode }[] = [
+  { id: "tasks", label: "Tasks", description: "Inbox, grouped lists, tags, and custom filters", icon: <CheckSquare className="h-4 w-4 text-[var(--app-accent)]" /> },
+  { id: "calendar", label: "Calendar", description: "Month, week, day, and agenda scheduling view", icon: <CalendarIcon className="h-4 w-4 text-[var(--app-accent)]" /> },
+  { id: "timeline", label: "Timeline", description: "Gantt-style time blocking and schedule view", icon: <GanttChartSquare className="h-4 w-4 text-indigo-400" /> },
+  { id: "habits", label: "Habits", description: "Daily routines, weekly targets, streaks, and heatmap", icon: <Flame className="h-4 w-4 text-amber-500" /> },
+  { id: "matrix", label: "Eisenhower Matrix", description: "Urgent vs Important quadrant prioritization", icon: <Grid2x2 className="h-4 w-4 text-amber-400" /> },
+  { id: "pomodoro", label: "Pomodoro Focus", description: "Focus timer sessions linked to tasks & habits", icon: <Timer className="h-4 w-4 text-rose-400" /> },
+  { id: "countdown", label: "Countdowns", description: "Track milestones and upcoming deadlines", icon: <TimerReset className="h-4 w-4 text-rose-400" /> },
+  { id: "statistics", label: "Statistics", description: "Productivity metrics and completion trends", icon: <BarChart3 className="h-4 w-4 text-emerald-400" /> },
+  { id: "settings", label: "Settings", description: "Workspace preferences and configuration (always visible)", icon: <Settings2 className="h-4 w-4 text-sky-400" /> },
+];
 
 const TIMEZONES = [
   "UTC",
@@ -66,6 +112,7 @@ export function SettingsView({
   lists,
   timezone,
   themeId,
+  sidebarModules,
   onAddSubscription,
   onDeleteSubscription,
   onSyncSubscription,
@@ -81,6 +128,40 @@ export function SettingsView({
   const [saving, setSaving] = useState(false);
 
   const theme = getTheme(themeId);
+  const currentSidebarModules = sidebarModules && sidebarModules.length > 0
+    ? sidebarModules
+    : DEFAULT_SIDEBAR_MODULES;
+
+  const [optimisticModules, setOptimisticModules] = useState<string[]>(currentSidebarModules);
+
+  useEffect(() => {
+    setOptimisticModules(currentSidebarModules);
+  }, [sidebarModules]);
+
+  function handleToggleModule(moduleId: string, checked: boolean) {
+    if (moduleId === "settings") return;
+    const prev = optimisticModules;
+    let next: string[];
+    if (checked) {
+      next = [...prev, moduleId];
+    } else {
+      next = prev.filter((id) => id !== moduleId);
+    }
+    if (!next.includes("settings")) {
+      next.push("settings");
+    }
+
+    // 1. Instant optimistic update (0ms latency!)
+    setOptimisticModules(next);
+
+    // 2. Fire update in background
+    Promise.resolve(onUpdateSettings({ sidebarModules: next }))
+      .catch((err: any) => {
+        // Rollback on failure
+        setOptimisticModules(prev);
+        notify.error("Failed to update sidebar", err?.message || "Please try again.");
+      });
+  }
 
   async function handleSubscribe(e: React.FormEvent) {
     e.preventDefault();
@@ -112,6 +193,71 @@ export function SettingsView({
 
   return (
     <div className="flex-1 space-y-3.5 overflow-y-auto pb-8">
+      {/* Sidebar Navigation Modules */}
+      <section className="rounded-[8px] border border-[var(--app-border)] bg-[var(--app-panel)] p-4">
+        <div className="mb-2 flex items-center justify-between">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-[var(--app-text)]">
+            <LayoutGrid className="h-4 w-4 text-[var(--app-accent)]" />
+            Sidebar Navigation
+          </h3>
+          <span className="text-xs text-[var(--app-muted)]">
+            Choose which sections appear in the left sidebar
+          </span>
+        </div>
+        <p className="mb-4 text-xs text-[var(--app-muted)]">
+          Show or hide workspace sections in the navigation rail. By default all pages are enabled, and Settings remains permanently accessible.
+        </p>
+
+        <FieldGroup className="grid gap-2.5 sm:grid-cols-2">
+          {MODULE_OPTIONS.map((item) => {
+            const isChecked = optimisticModules.includes(item.id);
+            const isSettings = item.id === "settings";
+            return (
+              <div
+                key={item.id}
+                onClick={() => {
+                  if (!isSettings) {
+                    handleToggleModule(item.id, !isChecked);
+                  }
+                }}
+                className={cn(
+                  "group relative flex items-start gap-3 rounded-lg border p-3 transition-all select-none",
+                  isSettings
+                    ? "opacity-75 cursor-default bg-[var(--app-panel)] border-[var(--app-border)]"
+                    : "cursor-pointer hover:border-[var(--app-accent)]/50 hover:bg-[var(--app-hover)]/40 active:scale-[0.99]",
+                  isChecked
+                    ? "border-[var(--app-accent)]/40 bg-[var(--app-accent-tag-bg)]/20 shadow-xs"
+                    : "border-[var(--app-border)] bg-[var(--app-panel)]"
+                )}
+              >
+                <div className="pt-0.5 pointer-events-none shrink-0">
+                  <Checkbox
+                    checked={isChecked}
+                    disabled={isSettings}
+                    tabIndex={-1}
+                    aria-label={`Toggle ${item.label} in sidebar`}
+                  />
+                </div>
+                <FieldContent className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    {item.icon}
+                    <FieldTitle className="text-xs font-semibold text-[var(--app-text)]">{item.label}</FieldTitle>
+                    {isSettings && (
+                      <span className="rounded bg-[var(--app-panel-alt)] px-1.5 py-0.2 text-[10px] text-[var(--app-muted)] font-normal border border-[var(--app-border)]">
+                        Fixed
+                      </span>
+                    )}
+                  </div>
+                  <FieldDescription className="text-[11px] text-[var(--app-muted)] leading-tight mt-1">
+                    {item.description}
+                  </FieldDescription>
+                </FieldContent>
+              </div>
+            );
+          })}
+        </FieldGroup>
+      </section>
+
       {/* Subscribed calendars */}
       <section className="rounded-[8px] border border-[var(--app-border)] bg-[var(--app-panel)] p-4">
         <div className="mb-3 flex items-center justify-between">

@@ -135,6 +135,7 @@ export interface CalendarSubscription {
 export interface UserSettings {
   themeId: string;
   timezone: string;
+  sidebarModules?: string[];
   listBackgrounds?: Record<string, string>;
 }
 
@@ -1586,9 +1587,9 @@ export function useWorkspace(filters: {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["workspace-countdowns"] }),
   });
 
-  // Settings (theme / timezone)
+  // Settings (theme / timezone / sidebarModules)
   const updateSettingsMutation = useMutation({
-    mutationFn: async (updates: { themeId?: string; timezone?: string }) => {
+    mutationFn: async (updates: { themeId?: string; timezone?: string; sidebarModules?: string[] }) => {
       const res = await fetch("/api/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -1597,7 +1598,25 @@ export function useWorkspace(filters: {
       if (!res.ok) throw new Error("Failed to update settings");
       return res.json();
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["workspace-settings"] }),
+    onMutate: async (updates) => {
+      await queryClient.cancelQueries({ queryKey: ["workspace-settings"] });
+      const previousSettings = queryClient.getQueryData<UserSettings>(["workspace-settings"]);
+      if (previousSettings) {
+        queryClient.setQueryData<UserSettings>(["workspace-settings"], {
+          ...previousSettings,
+          ...updates,
+        });
+      }
+      return { previousSettings };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousSettings) {
+        queryClient.setQueryData(["workspace-settings"], context.previousSettings);
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["workspace-settings"] });
+    },
   });
 
   // Reminders

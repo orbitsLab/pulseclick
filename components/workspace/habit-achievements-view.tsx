@@ -15,10 +15,45 @@ import {
   Lock,
 } from "lucide-react";
 import { HabitAnalyticsData } from "@/hooks/use-workspace";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface HabitAchievementsViewProps {
   analytics: HabitAnalyticsData | null;
   isLoading?: boolean;
+}
+
+export function HabitAchievementsSkeleton() {
+  return (
+    <div className="space-y-4">
+      {/* Level Card Skeleton */}
+      <div className="rounded-[8px] border border-[var(--app-border)] bg-[var(--app-panel)] p-5 space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="space-y-1.5">
+            <Skeleton className="h-2.5 w-24 rounded bg-[var(--app-hover)]/70" />
+            <Skeleton className="h-6 w-48 rounded bg-[var(--app-hover)]" />
+          </div>
+          <Skeleton className="h-8 w-24 rounded bg-[var(--app-hover)]" />
+        </div>
+        <Skeleton className="h-2.5 w-full rounded-full bg-[var(--app-hover)]/60" />
+      </div>
+
+      {/* Badges Grid Skeleton */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div key={i} className="rounded-[6px] border border-[var(--app-border)] bg-[var(--app-panel)] p-3.5 space-y-2">
+            <div className="flex items-center gap-2.5">
+              <Skeleton className="h-9 w-9 rounded-[6px] bg-[var(--app-hover)]" />
+              <div className="space-y-1">
+                <Skeleton className="h-3.5 w-28 rounded bg-[var(--app-hover)]" />
+                <Skeleton className="h-2.5 w-16 rounded bg-[var(--app-hover)]/60" />
+              </div>
+            </div>
+            <Skeleton className="h-2.5 w-full rounded bg-[var(--app-hover)]/40" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 const BADGE_ICONS: Record<string, React.ReactNode> = {
@@ -36,6 +71,10 @@ export function HabitAchievementsView({
   analytics,
   isLoading,
 }: HabitAchievementsViewProps) {
+  if (isLoading || !analytics) {
+    return <HabitAchievementsSkeleton />;
+  }
+
   const achievements = analytics?.achievements;
   const level = achievements?.level || {
     level: 1,

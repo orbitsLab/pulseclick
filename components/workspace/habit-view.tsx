@@ -49,6 +49,9 @@ import { HabitStatsView } from "./habit-stats-view";
 import { HabitAchievementsView } from "./habit-achievements-view";
 import { HabitLogsView } from "./habit-logs-view";
 import { HabitEncouragementToast } from "./habit-encouragement-toast";
+import { MorphingTabs, type MorphingTabsItem } from "@/components/ui/morphing-tabs";
+import { HoverCard, HoverCardTrigger, HoverCardContent } from "@/components/ui/hover-card";
+import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -323,6 +326,8 @@ export function HabitView(props: HabitViewProps = {}) {
     e.preventDefault();
     if (!title.trim()) return;
 
+    const safeTargetDays = frequency === "DAILY" ? 7 : (Number(targetDays) || 1);
+
     if (editingHabit) {
       await onUpdateHabit({
         id: editingHabit.id,
@@ -330,7 +335,7 @@ export function HabitView(props: HabitViewProps = {}) {
         icon: selectedIcon,
         color: selectedColor,
         frequency,
-        targetDays: Number(targetDays) || 1,
+        targetDays: safeTargetDays,
         goalType,
         goalValue: goalType === "NUMERIC" ? Number(goalValue) : null,
         goalUnit: goalType === "NUMERIC" ? goalUnit.trim() : null,
@@ -345,7 +350,7 @@ export function HabitView(props: HabitViewProps = {}) {
         icon: selectedIcon,
         color: selectedColor,
         frequency,
-        targetDays: Number(targetDays) || 1,
+        targetDays: safeTargetDays,
         goalType,
         goalValue: goalType === "NUMERIC" ? Number(goalValue) : null,
         goalUnit: goalType === "NUMERIC" ? goalUnit.trim() : null,
@@ -413,160 +418,157 @@ export function HabitView(props: HabitViewProps = {}) {
     return { groupedHabits: groups, unsectionedHabits: unsectioned };
   }, [habits, habitSections]);
 
-  return (
-    <div className="flex-1 flex flex-col rounded-[8px] border border-[var(--app-border)] bg-[var(--app-panel)] p-4 transition-colors sm:p-5 overflow-hidden">
-      {/* Top Header Card: Title, Module Tabs, Action Buttons */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 mb-3 border-b border-[var(--app-border)]">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-base font-semibold text-[var(--app-text)] tracking-tight">
-              Habits
-            </h2>
+  const mainTabItems: MorphingTabsItem[] = useMemo(
+    () => [
+      { id: "ROUTINES", label: "Routines", icon: <Flame className="h-3.5 w-3.5" /> },
+      { id: "HEATMAP", label: "Heat Map", icon: <CalendarDays className="h-3.5 w-3.5" /> },
+      { id: "ANALYTICS", label: "Analytics", icon: <BarChart3 className="h-3.5 w-3.5" /> },
+      { id: "ACHIEVEMENTS", label: "Achievements", icon: <Trophy className="h-3.5 w-3.5" /> },
+      { id: "JOURNAL", label: "Journal", icon: <StickyNote className="h-3.5 w-3.5" /> },
+    ],
+    [],
+  );
 
-            {/* View Mode Switcher */}
-            <div className="flex items-center rounded-[6px] bg-[var(--app-panel)] p-0.5 border border-[var(--app-border)]">
-              <button
-                type="button"
-                onClick={() => handleViewModeChange("ROUTINES")}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-xs font-medium transition-colors cursor-pointer ${
-                  viewMode === "ROUTINES"
-                    ? "bg-[var(--app-hover)] text-[var(--app-text)] font-semibold shadow-xs"
-                    : "text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)]/50"
-                }`}
-              >
-                <Flame className="h-3.5 w-3.5" />
-                <span>Routines</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleViewModeChange("HEATMAP")}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-xs font-medium transition-colors cursor-pointer ${
-                  viewMode === "HEATMAP"
-                    ? "bg-[var(--app-hover)] text-[var(--app-text)] font-semibold shadow-xs"
-                    : "text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)]/50"
-                }`}
-              >
-                <CalendarDays className="h-3.5 w-3.5" />
-                <span>Heat Map</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleViewModeChange("ANALYTICS")}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-xs font-medium transition-colors cursor-pointer ${
-                  viewMode === "ANALYTICS"
-                    ? "bg-[var(--app-hover)] text-[var(--app-text)] font-semibold shadow-xs"
-                    : "text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)]/50"
-                }`}
-              >
-                <BarChart3 className="h-3.5 w-3.5" />
-                <span>Analytics</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleViewModeChange("ACHIEVEMENTS")}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-xs font-medium transition-colors cursor-pointer ${
-                  viewMode === "ACHIEVEMENTS"
-                    ? "bg-[var(--app-hover)] text-[var(--app-text)] font-semibold shadow-xs"
-                    : "text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)]/50"
-                }`}
-              >
-                <Trophy className="h-3.5 w-3.5" />
-                <span>Achievements</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleViewModeChange("JOURNAL")}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-xs font-medium transition-colors cursor-pointer ${
-                  viewMode === "JOURNAL"
-                    ? "bg-[var(--app-hover)] text-[var(--app-text)] font-semibold shadow-xs"
-                    : "text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)]/50"
-                }`}
-              >
-                <StickyNote className="h-3.5 w-3.5" />
-                <span>Journal</span>
-              </button>
-            </div>
+  const renderStatusToggle = (isMobile = false) => {
+    if (viewMode !== "ROUTINES") return null;
+    return (
+      <div className="flex items-center rounded-full border border-[var(--app-border)]/70 bg-[var(--app-panel)]/90 p-0.5 text-xs shadow-xs">
+        <button
+          type="button"
+          onClick={() => handleTabChange("ACTIVE")}
+          className={cn(
+            "flex items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors cursor-pointer",
+            isMobile ? "py-0.5" : "py-1",
+            activeTab === "ACTIVE"
+              ? "bg-[var(--app-panel-alt)] text-[var(--app-text)] font-semibold shadow-xs"
+              : "text-[var(--app-muted)] hover:text-[var(--app-text)]",
+          )}
+        >
+          <Check className="h-3 w-3 text-[var(--app-accent)]" />
+          <span>Active</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => handleTabChange("ARCHIVED")}
+          className={cn(
+            "flex items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors cursor-pointer",
+            isMobile ? "py-0.5" : "py-1",
+            activeTab === "ARCHIVED"
+              ? "bg-[var(--app-panel-alt)] text-[var(--app-text)] font-semibold shadow-xs"
+              : "text-[var(--app-muted)] hover:text-[var(--app-text)]",
+          )}
+        >
+          <Archive className="h-3 w-3" />
+          <span>Archived</span>
+        </button>
+      </div>
+    );
+  };
+
+  const renderNewButton = (isMobile = false) => {
+    if (isMobile) {
+      return (
+        <button
+          type="button"
+          onClick={() => openCreateModal()}
+          className="inline-flex h-7.5 items-center gap-1.5 rounded-full bg-[var(--app-accent)] hover:bg-[var(--app-accent)]/90 px-3 text-xs font-semibold text-white transition-all cursor-pointer shadow-xs shrink-0"
+        >
+          <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+          <span>New Habit</span>
+        </button>
+      );
+    }
+
+    return (
+      <HoverCard>
+        <HoverCardTrigger
+          delay={150}
+          closeDelay={200}
+          onClick={() => openCreateModal()}
+          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--app-border)] bg-[var(--app-panel)]/90 px-3 text-xs font-semibold text-[var(--app-text)] hover:border-[var(--app-accent)] hover:text-[var(--app-accent)] transition-all cursor-pointer shadow-xs shrink-0"
+        >
+          <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+          <span>New</span>
+        </HoverCardTrigger>
+        <HoverCardContent
+          align="end"
+          side="bottom"
+          sideOffset={8}
+          className="w-72 p-3 space-y-2 border border-[var(--app-border)] bg-[var(--app-panel)] text-[var(--app-text)] shadow-xl rounded-xl z-50 backdrop-blur-md"
+        >
+          <div className="text-[11px] font-semibold text-[var(--app-muted)] uppercase tracking-wider px-1">
+            Create New
           </div>
-
-          <p className="text-xs text-[var(--app-muted)]">
-            {viewMode === "ROUTINES" && "Build enduring daily practices with custom metrics, sections, and streak protection."}
-            {viewMode === "HEATMAP" && "365-day habit matrix visualizing continuous rhythm and intensity."}
-            {viewMode === "ANALYTICS" && "Comprehensive cadence, weekday consistency, and cycle completion stats."}
-            {viewMode === "ACHIEVEMENTS" && "Gamified mastery score, progression ranks, and milestone badges."}
-            {viewMode === "JOURNAL" && "Chronological timeline of check-ins, logged values, and reflection memos."}
-          </p>
-        </div>
-
-        {/* Right side controls */}
-        <div className="flex items-center gap-1.5">
-          {viewMode === "ROUTINES" ? (
-            <>
-              {/* Active / Archived sub-tabs */}
-              <div className="flex items-center rounded-[6px] bg-[var(--app-panel)] p-0.5 border border-[var(--app-border)] mr-1">
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("ACTIVE")}
-                  className={`px-2 py-0.5 rounded-[4px] text-xs font-medium transition-colors cursor-pointer ${
-                    activeTab === "ACTIVE"
-                      ? "bg-[var(--app-hover)] text-[var(--app-text)] font-semibold shadow-xs"
-                      : "text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)]/50"
-                  }`}
-                >
-                  Active
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleTabChange("ARCHIVED")}
-                  className={`flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-xs font-medium transition-colors cursor-pointer ${
-                    activeTab === "ARCHIVED"
-                      ? "bg-[var(--app-hover)] text-[var(--app-text)] font-semibold shadow-xs"
-                      : "text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)]/50"
-                  }`}
-                >
-                  <Archive className="h-3 w-3" />
-                  <span>Archived</span>
-                </button>
-              </div>
-
-              {activeTab === "ACTIVE" && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setShowSectionModal(true)}
-                    className="flex h-7 items-center gap-1 rounded-[4px] border border-[var(--app-border)] bg-[var(--app-panel)] px-2.5 text-xs font-medium text-[var(--app-text)] hover:bg-[var(--app-hover)] transition-colors cursor-pointer"
-                    title="Create a new section to organize habits"
-                  >
-                    <FolderPlus className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">New Section</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => openCreateModal()}
-                    className="flex h-7 items-center gap-1 rounded-[4px] bg-[var(--app-accent)] hover:bg-[var(--app-accent)]/90 px-2.5 text-xs font-medium text-white transition-colors cursor-pointer shadow-none"
-                  >
-                    <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-                    <span>New Habit</span>
-                  </button>
-                </>
-              )}
-            </>
-          ) : (
+          <div className="space-y-1">
             <button
               type="button"
               onClick={() => openCreateModal()}
-              className="flex h-7 items-center gap-1 rounded-[4px] bg-[var(--app-accent)] hover:bg-[var(--app-accent)]/90 px-2.5 text-xs font-medium text-white transition-colors cursor-pointer shadow-none"
+              className="w-full text-left p-2 rounded-lg hover:bg-[var(--app-hover)] transition-colors flex items-start gap-2.5 cursor-pointer group"
             >
-              <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-              <span>New Habit</span>
+              <div className="p-1.5 rounded-md bg-[var(--app-accent)]/10 text-[var(--app-accent)] group-hover:bg-[var(--app-accent)] group-hover:text-white transition-colors shrink-0 mt-0.5">
+                <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+              </div>
+              <div>
+                <div className="text-xs font-semibold text-[var(--app-text)]">New Habit</div>
+                <div className="text-[11px] text-[var(--app-muted)] leading-tight mt-0.5">
+                  Build daily or weekly practices with check-ins or numeric targets.
+                </div>
+              </div>
             </button>
-          )}
+
+            <button
+              type="button"
+              onClick={() => setShowSectionModal(true)}
+              className="w-full text-left p-2 rounded-lg hover:bg-[var(--app-hover)] transition-colors flex items-start gap-2.5 cursor-pointer group"
+            >
+              <div className="p-1.5 rounded-md bg-sky-500/10 text-sky-500 group-hover:bg-sky-500 group-hover:text-white transition-colors shrink-0 mt-0.5">
+                <FolderPlus className="h-3.5 w-3.5" />
+              </div>
+              <div>
+                <div className="text-xs font-semibold text-[var(--app-text)]">New Section</div>
+                <div className="text-[11px] text-[var(--app-muted)] leading-tight mt-0.5">
+                  Organize routines into groups like Morning, Fitness, or Evening.
+                </div>
+              </div>
+            </button>
+          </div>
+        </HoverCardContent>
+      </HoverCard>
+    );
+  };
+
+  const rightSlotContent = (
+    <div className="hidden sm:flex items-center gap-2">
+      {renderStatusToggle(false)}
+      {renderNewButton(false)}
+    </div>
+  );
+
+  return (
+    <div className="flex-1 flex flex-col h-full overflow-y-auto scrollbar-none rounded-none sm:rounded-[8px] border-0 sm:border border-[var(--app-border)] bg-[var(--app-panel)] transition-colors px-3 pt-2 pb-28 sm:p-5 relative w-full">
+      {/* Sticky Main Tabs Header */}
+      <div className="sticky top-0 z-30 -mx-3 -mt-2 sm:-mx-5 sm:-mt-5 px-3 sm:px-5 pt-1 sm:pt-4 pb-1.5 sm:pb-3 bg-[var(--app-panel)]/95 backdrop-blur-md border-b border-[var(--app-border)]/50 mb-2 sm:mb-4">
+        <MorphingTabs
+          items={mainTabItems}
+          value={viewMode}
+          onValueChange={(val) => {
+            if (val) handleViewModeChange(val as any);
+          }}
+          ariaLabel="Habit view modes"
+          classNames={{ label: "hidden sm:inline" }}
+          rightSlot={rightSlotContent}
+        />
+
+        {/* Mobile Sub-bar: clean dedicated controls row without overlapping tabs */}
+        <div className="flex sm:hidden items-center justify-between gap-2 pt-1.5 px-0.5">
+          <div>{renderStatusToggle(true)}</div>
+          {renderNewButton(true)}
         </div>
       </div>
 
       {/* View: Routines */}
       {viewMode === "ROUTINES" && (
-        <>
+        <div className="space-y-4">
           {/* Today's Progress Bar (when viewing Active tab) */}
           {activeTab === "ACTIVE" && totalActiveHabits > 0 && (
             <div className="mb-6 rounded-[8px] border border-[var(--app-border)] bg-[var(--app-panel)] p-3.5 space-y-2">
@@ -643,7 +645,7 @@ export function HabitView(props: HabitViewProps = {}) {
           </div>
 
           {/* Main Habits Container */}
-          <div className="flex-1 space-y-6 overflow-y-auto pr-1">
+          <div className="flex-1 space-y-4 pr-1">
             {isInitialLoading ? (
               <HabitSkeleton count={4} />
             ) : habits.length === 0 ? (
@@ -666,22 +668,22 @@ export function HabitView(props: HabitViewProps = {}) {
                 {groupedHabits.map(({ section, habits: sectionHabits }) => {
                   const isCollapsed = collapsedSections[section.id];
                   return (
-                    <div key={section.id} className="space-y-3">
+                    <div key={section.id} className="space-y-2">
                       {/* Section Header */}
                       <div className="flex items-center justify-between group/sec px-1">
                         <button
                           type="button"
                           onClick={() => toggleSectionCollapse(section.id)}
-                          className="flex items-center gap-2 app-title font-semibold text-[var(--app-text)] hover:text-[var(--app-accent-text)] transition-colors"
+                          className="flex items-center gap-1.5 text-xs font-semibold text-[var(--app-text)] hover:text-[var(--app-accent-text)] transition-colors cursor-pointer select-none"
                         >
                           {isCollapsed ? (
-                            <ChevronRight className="h-4 w-4 text-[var(--app-muted)]" />
+                            <ChevronRight className="h-3.5 w-3.5 text-[var(--app-muted)]" />
                           ) : (
-                            <ChevronDown className="h-4 w-4 text-[var(--app-muted)]" />
+                            <ChevronDown className="h-3.5 w-3.5 text-[var(--app-muted)]" />
                           )}
                           <span>{section.name}</span>
-                          <span className="app-meta font-normal text-[var(--app-muted)] bg-[var(--app-panel-alt)] px-2 py-0.5 rounded-full border border-[var(--app-border)]/60">
-                            {sectionHabits.length}
+                          <span className="text-[11px] font-normal text-[var(--app-muted)]">
+                            · {sectionHabits.length}
                           </span>
                         </button>
 
@@ -690,27 +692,27 @@ export function HabitView(props: HabitViewProps = {}) {
                             <button
                               type="button"
                               onClick={() => openCreateModal(section.id)}
-                              className="flex items-center gap-1 rounded-lg px-2 py-1 app-meta text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-panel-alt)]"
+                              className="flex items-center gap-1 rounded-lg px-2 py-0.5 text-xs text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-panel-alt)] cursor-pointer"
                               title="Add habit to this section"
                             >
-                              <Plus className="h-3.5 w-3.5" />
+                              <Plus className="h-3 w-3" />
                               <span>Add</span>
                             </button>
                           )}
                           <button
                             type="button"
                             onClick={() => setSectionToDelete(section)}
-                            className="rounded-lg p-1 text-[var(--app-muted)] hover:text-rose-500 hover:bg-[var(--app-panel-alt)]"
+                            className="rounded-lg p-1 text-[var(--app-muted)] hover:text-rose-500 hover:bg-[var(--app-panel-alt)] cursor-pointer"
                             title="Delete section"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Trash2 className="h-3 w-3" />
                           </button>
                         </div>
                       </div>
 
                       {/* Section Habits List */}
                       {!isCollapsed && (
-                        <div className="space-y-3 pl-1">
+                        <div className="space-y-2 pl-0.5 sm:pl-1">
                           {sectionHabits.length === 0 ? (
                             <div className="rounded-[6px] border border-dashed border-[var(--app-border)] p-4 text-center text-xs text-[var(--app-muted)]">
                               No habits in this section.{" "}
@@ -759,19 +761,19 @@ export function HabitView(props: HabitViewProps = {}) {
 
                 {/* 2. Unsectioned Habits */}
                 {unsectionedHabits.length > 0 && (
-                  <div className="space-y-3">
+                  <div className="space-y-2">
                     {groupedHabits.length > 0 && (
-                      <div className="flex items-center gap-2 px-1 pt-2">
-                        <span className="app-overline font-semibold text-[var(--app-muted)]">
+                      <div className="flex items-center gap-1.5 px-1 pt-1">
+                        <span className="text-xs font-semibold text-[var(--app-text)]">
                           General
                         </span>
-                        <span className="app-meta text-[var(--app-muted)]">
-                          ({unsectionedHabits.length})
+                        <span className="text-[11px] font-normal text-[var(--app-muted)]">
+                          · {unsectionedHabits.length}
                         </span>
                       </div>
                     )}
 
-                    <div className="space-y-3 pl-1">
+                    <div className="space-y-2 pl-0.5 sm:pl-1">
                       {unsectionedHabits.map((habit) => (
                         <HabitRow
                           key={habit.id}
@@ -805,12 +807,12 @@ export function HabitView(props: HabitViewProps = {}) {
               </>
             )}
           </div>
-        </>
+        </div>
       )}
 
       {/* View: 365-Day Annual Heat Map */}
       {viewMode === "HEATMAP" && (
-        <div className="flex-1 overflow-y-auto pr-1">
+        <div className="flex-1 pr-1">
           <HabitHeatmapView
             analytics={habitAnalytics}
             habits={habits}
@@ -823,7 +825,7 @@ export function HabitView(props: HabitViewProps = {}) {
 
       {/* View: Analytics & Consistency Cycles */}
       {viewMode === "ANALYTICS" && (
-        <div className="flex-1 overflow-y-auto pr-1">
+        <div className="flex-1 pr-1">
           <HabitStatsView
             analytics={habitAnalytics}
             isLoading={isLoadingHabitAnalytics}
@@ -833,7 +835,7 @@ export function HabitView(props: HabitViewProps = {}) {
 
       {/* View: Gamified Achievements & Badges */}
       {viewMode === "ACHIEVEMENTS" && (
-        <div className="flex-1 overflow-y-auto pr-1">
+        <div className="flex-1 pr-1">
           <HabitAchievementsView
             analytics={habitAnalytics}
             isLoading={isLoadingHabitAnalytics}
@@ -843,7 +845,7 @@ export function HabitView(props: HabitViewProps = {}) {
 
       {/* View: Chronological Log Journal */}
       {viewMode === "JOURNAL" && (
-        <div className="flex-1 overflow-y-auto pr-1">
+        <div className="flex-1 pr-1">
           <HabitLogsView
             analytics={habitAnalytics}
             habits={habits}
@@ -989,14 +991,20 @@ export function HabitView(props: HabitViewProps = {}) {
               </div>
 
               {/* Frequency */}
-              <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className={`grid gap-2 text-xs ${frequency === "WEEKLY" ? "grid-cols-2" : "grid-cols-1"}`}>
                 <div>
                   <label className="block text-[11px] font-semibold text-[var(--app-muted)] uppercase tracking-wider mb-1">
                     Frequency
                   </label>
                   <select
                     value={frequency}
-                    onChange={(e) => setFrequency(e.target.value)}
+                    onChange={(e) => {
+                      const nextFreq = e.target.value;
+                      setFrequency(nextFreq);
+                      if (nextFreq === "DAILY") {
+                        setTargetDays(7);
+                      }
+                    }}
                     className="w-full rounded-[4px] border border-[var(--app-border)] bg-[var(--app-panel)] px-2.5 py-1.5 text-xs text-[var(--app-text)] focus:outline-none focus:border-[var(--app-accent)]"
                   >
                     <option value="DAILY">Every Day</option>
@@ -1004,19 +1012,21 @@ export function HabitView(props: HabitViewProps = {}) {
                   </select>
                 </div>
 
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--app-muted)] uppercase tracking-wider mb-1">
-                    Days / Week
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={7}
-                    value={targetDays}
-                    onChange={(e) => setTargetDays(Number(e.target.value))}
-                    className="w-full rounded-[4px] border border-[var(--app-border)] bg-[var(--app-panel)] px-2.5 py-1.5 text-xs text-[var(--app-text)] focus:outline-none focus:border-[var(--app-accent)] font-mono"
-                  />
-                </div>
+                {frequency === "WEEKLY" && (
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--app-muted)] uppercase tracking-wider mb-1">
+                      Days / Week
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={7}
+                      value={targetDays}
+                      onChange={(e) => setTargetDays(Math.max(1, Math.min(7, Number(e.target.value))))}
+                      className="w-full rounded-[4px] border border-[var(--app-border)] bg-[var(--app-panel)] px-2.5 py-1.5 text-xs text-[var(--app-text)] focus:outline-none focus:border-[var(--app-accent)] font-mono"
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Icon Picker */}
@@ -1304,75 +1314,63 @@ function HabitRow({
   };
 
   return (
-    <div className="group relative flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[var(--app-border)] bg-[var(--app-panel)] p-3 transition-colors hover:bg-[var(--app-hover)]/20">
-      {/* Left: Icon, Title, Goal details & Streak */}
-      <div className="flex items-center gap-2.5 min-w-[200px] sm:min-w-[240px] flex-1">
-        <div
-          className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-[4px] font-medium text-white shadow-xs"
-          style={{ backgroundColor: habit.color || "#2383e2" }}
-        >
-          {ICON_MAP[habit.icon] || <Flame className="h-3.5 w-3.5" />}
-        </div>
-
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <h4 className="text-xs font-semibold text-[var(--app-text)] truncate">
-              {habit.title}
-            </h4>
-
-            {isSkippedToday && (
-              <span className="rounded-[3px] bg-amber-500/15 text-amber-500 text-[10px] font-medium px-1.5 py-0.2">
-                Skipped Today
-              </span>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 mt-0.5">
-            <span className="app-meta text-[var(--app-muted)]">
-              {habit.frequency === "DAILY" ? "Daily" : `${habit.targetDays}x/week`}
-            </span>
-
-            {isNumeric && (
-              <>
-                <span className="app-meta text-[var(--app-muted)]">•</span>
-                <span className="app-meta font-semibold text-[var(--app-accent-text)]">
-                  Target: {habit.goalValue} {habit.goalUnit || "units"}
-                </span>
-              </>
-            )}
-
-            {habit.completedCycles && habit.completedCycles > 0 ? (
-              <>
-                <span className="app-meta text-[var(--app-muted)]">•</span>
-                <span className="app-meta text-[var(--app-muted)] flex items-center gap-0.5">
-                  <Trophy className="h-2.5 w-2.5" />
-                  {habit.completedCycles} cycles
-                </span>
-              </>
-            ) : null}
-          </div>
-
-          {habit.encouragement && (
-            <p className="app-meta italic text-[var(--app-muted)]/80 mt-1 line-clamp-1">
-              &ldquo;{habit.encouragement}&rdquo;
-            </p>
-          )}
-        </div>
-      </div>
-
-      {/* Middle/Right: Controls, Numeric Goal Progress OR 7-Day Week Check-ins, and More Action */}
-      <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto justify-end overflow-x-auto py-1 px-1">
-        {/* Left of weekly checks: Quick actions & Streak badge */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => onViewStats?.(habit)}
-            title="View 365-day Heat Map & Trends"
-            className="rounded-[4px] p-1.5 text-[var(--app-muted)] hover:text-[var(--app-accent-text)] hover:bg-[var(--app-hover)] transition-colors cursor-pointer"
+    <div className="group relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-[8px] border border-[var(--app-border)] bg-[var(--app-panel)] p-3 sm:p-3.5 transition-colors hover:bg-[var(--app-hover)]/20">
+      {/* Tier 1 (Mobile top row / Desktop left): Icon, Title, details, streak & action buttons */}
+      <div className="flex items-center justify-between gap-2.5 w-full sm:w-auto sm:flex-1 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <div
+            className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-[6px] font-medium text-white shadow-xs"
+            style={{ backgroundColor: habit.color || "#2383e2" }}
           >
-            <CalendarDays className="h-3.5 w-3.5" />
-          </button>
+            {ICON_MAP[habit.icon] || <Flame className="h-3.5 w-3.5" />}
+          </div>
 
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2">
+              <h4 className="text-xs font-semibold text-[var(--app-text)] truncate">
+                {habit.title}
+              </h4>
+
+              {isSkippedToday && (
+                <span className="rounded-[3px] bg-amber-500/15 text-amber-500 text-[10px] font-medium px-1.5 py-0.2 shrink-0">
+                  Skipped
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] text-[var(--app-muted)]">
+              <span>{habit.frequency === "DAILY" ? "Daily" : `${habit.targetDays}x/week`}</span>
+
+              {isNumeric && (
+                <>
+                  <span>•</span>
+                  <span className="font-semibold text-[var(--app-accent-text)]">
+                    Target: {habit.goalValue} {habit.goalUnit || "units"}
+                  </span>
+                </>
+              )}
+
+              {habit.completedCycles && habit.completedCycles > 0 ? (
+                <>
+                  <span>•</span>
+                  <span className="flex items-center gap-0.5">
+                    <Trophy className="h-2.5 w-2.5" />
+                    {habit.completedCycles}c
+                  </span>
+                </>
+              ) : null}
+            </div>
+
+            {habit.encouragement && (
+              <p className="app-meta italic text-[var(--app-muted)]/80 mt-1 line-clamp-1 text-[11px]">
+                &ldquo;{habit.encouragement}&rdquo;
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Action icons & Streak badge */}
+        <div className="flex items-center gap-1 shrink-0">
           {activeTab === "ACTIVE" && !isCompletedToday && !isSkippedToday && (
             <button
               type="button"
@@ -1384,53 +1382,94 @@ function HabitRow({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => handleStartFocus(habit.id)}
-            title="Start Pomodoro focus"
-            className="rounded-[4px] p-1.5 text-[var(--app-muted)] hover:text-rose-500 hover:bg-[var(--app-hover)] transition-colors cursor-pointer"
-          >
-            <Timer className="h-3.5 w-3.5" />
-          </button>
-
-          {/* Streak badge */}
           <span
-            className="flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold text-amber-500 bg-amber-500/10 border border-amber-500/20 shrink-0"
+            className="flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-bold text-amber-500 bg-amber-500/10 border border-amber-500/20 shrink-0"
             title={`${habit.streak} day streak`}
           >
             <Flame className="h-3 w-3 fill-current" />
             <span>{habit.streak}d</span>
           </span>
+
+          <div className="pl-0.5 border-l border-[var(--app-border)]/60 ml-0.5">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <button
+                    type="button"
+                    title="More actions"
+                    className="rounded-[4px] p-1 text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)] transition-colors cursor-pointer"
+                  >
+                    <MoreHorizontal className="h-4 w-4" />
+                  </button>
+                }
+              />
+              <DropdownMenuContent align="end" className="w-44">
+                <DropdownMenuItem onClick={() => onViewStats?.(habit)} className="text-xs gap-2 cursor-pointer">
+                  <CalendarDays className="h-3.5 w-3.5 text-[var(--app-accent)]" />
+                  <span>View Heat Map</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleStartFocus(habit.id)} className="text-xs gap-2 cursor-pointer">
+                  <Timer className="h-3.5 w-3.5 text-rose-400" />
+                  <span>Start Focus</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => onEdit(habit)} className="text-xs gap-2 cursor-pointer">
+                  <Pencil className="h-3.5 w-3.5" />
+                  <span>Edit Habit</span>
+                </DropdownMenuItem>
+                {activeTab === "ACTIVE" ? (
+                  <DropdownMenuItem onClick={() => onArchive(habit.id)} className="text-xs gap-2 cursor-pointer">
+                    <Archive className="h-3.5 w-3.5" />
+                    <span>Archive</span>
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem onClick={() => onRestore(habit.id)} className="text-xs gap-2 cursor-pointer">
+                    <ArchiveRestore className="h-3.5 w-3.5" />
+                    <span>Restore</span>
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => onDelete(habit)}
+                  className="text-xs gap-2 text-rose-500 focus:text-rose-500 cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Delete</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
+      </div>
 
-        {/* Weekly checks OR Numeric progress */}
-        <div className="shrink-0">
-          {isNumeric ? (
-            <div className="flex items-center gap-2">
-              {/* Numeric Progress Capsule */}
-              <div className="flex flex-col items-end gap-1">
-                <div className="flex items-center gap-1.5">
-                  <span className="app-label font-bold text-[var(--app-text)]">
-                    {currentVal} / {targetVal} {habit.goalUnit || ""}
-                  </span>
-                  <span className="app-meta font-medium text-[var(--app-muted)]">
-                    ({numericProgressPct}%)
-                  </span>
-                </div>
-
-                {/* Progress bar */}
-                <div className="h-1.5 w-28 overflow-hidden rounded-full bg-[var(--app-panel-alt)] border border-[var(--app-border)]/50">
-                  <div
-                    className="h-full rounded-full transition-all duration-300"
-                    style={{
-                      width: `${numericProgressPct}%`,
-                      backgroundColor: habit.color || "var(--app-accent)",
-                    }}
-                  />
-                </div>
+      {/* Tier 2 (Mobile bottom row / Desktop right): Numeric Progress OR 7-Day Week Check-ins */}
+      <div className="w-full sm:w-auto pt-2 border-t border-[var(--app-border)]/40 sm:border-0 sm:pt-0 sm:shrink-0">
+        {isNumeric ? (
+          <div className="flex items-center justify-between sm:justify-end gap-2.5 w-full">
+            {/* Numeric Progress Capsule */}
+            <div className="flex flex-col items-start sm:items-end gap-1 flex-1 sm:flex-initial">
+              <div className="flex items-center gap-1.5">
+                <span className="app-label font-bold text-[var(--app-text)] text-xs">
+                  {currentVal} / {targetVal} {habit.goalUnit || ""}
+                </span>
+                <span className="app-meta font-medium text-[var(--app-muted)] text-[11px]">
+                  ({numericProgressPct}%)
+                </span>
               </div>
 
-              {/* Smart Tap Quick +1 Button */}
+              {/* Progress bar */}
+              <div className="h-1.5 w-full sm:w-28 overflow-hidden rounded-full bg-[var(--app-panel-alt)] border border-[var(--app-border)]/50">
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{
+                    width: `${numericProgressPct}%`,
+                    backgroundColor: habit.color || "var(--app-accent)",
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -1438,143 +1477,78 @@ function HabitRow({
                   onLogValue(habit, today, nextVal, todayLog?.note);
                 }}
                 title="Quick +1 increment"
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--app-border)] bg-[var(--app-panel-alt)] text-[var(--app-text)] hover:border-[var(--app-accent)] active:scale-90 transition-all font-bold app-label"
+                className="flex h-7 px-2 items-center justify-center rounded-[4px] border border-[var(--app-border)] bg-[var(--app-panel-alt)] text-[var(--app-text)] hover:border-[var(--app-accent)] active:scale-95 transition-all font-bold text-xs cursor-pointer"
               >
                 +1
               </button>
 
-              {/* Tap to edit exact quantity & add note */}
               <button
                 type="button"
                 onClick={() => onLogValue(habit, today, currentVal, todayLog?.note)}
                 title="Set exact amount or add note"
-                className="flex h-8 items-center gap-1 px-2.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-panel-alt)] text-[var(--app-muted)] hover:text-white hover:border-[var(--app-accent)] transition-all app-meta font-medium"
+                className="flex h-7 items-center gap-1 px-2 rounded-[4px] border border-[var(--app-border)] bg-[var(--app-panel-alt)] text-[var(--app-muted)] hover:text-[var(--app-text)] hover:border-[var(--app-accent)] transition-all text-xs font-medium cursor-pointer"
               >
                 <Pencil className="h-3 w-3" />
                 <span>Log</span>
               </button>
             </div>
-          ) : (
-            /* Boolean Habit: 7-Day week check-in circles (Mon-Sun) */
-            <div className="flex items-center gap-1.5 py-1 px-0.5">
-              {weekDays.map((day) => {
-                const log = habit.logs?.find((l) => l.date === day.iso);
-                const isChecked = log?.completed || log?.status === "COMPLETED";
-                const isSkipped = log?.status === "SKIPPED";
-                const isToday = day.iso === today;
-                const isFuture = day.iso > today;
+          </div>
+        ) : (
+          /* Boolean Habit: 7-Day week check-in circles (Mon-Sun) */
+          <div className="grid grid-cols-7 gap-1 sm:flex sm:items-center sm:gap-1.5 w-full">
+            {weekDays.map((day) => {
+              const log = habit.logs?.find((l) => l.date === day.iso);
+              const isChecked = log?.completed || log?.status === "COMPLETED";
+              const isSkipped = log?.status === "SKIPPED";
+              const isToday = day.iso === today;
+              const isFuture = day.iso > today;
 
-                return (
-                  <div key={day.iso} className="flex flex-col items-center gap-1">
-                    <span className="app-overline font-semibold text-[var(--app-muted)] app-meta">
-                      {day.shortName[0]}
-                    </span>
-                    <div className="p-0.5">
-                      <button
-                        type="button"
-                        disabled={isFuture}
-                        onClick={() => !isFuture && onToggleCheck({ habitId: habit.id, date: day.iso })}
-                        title={
-                          isFuture
-                            ? `${day.shortName} (${day.iso}) - Future date (cannot check in advance)`
-                            : `${day.shortName} (${day.iso}) - ${
-                                isSkipped
-                                  ? "Skipped (Streak protected)"
-                                  : isChecked
-                                  ? "Completed - click to toggle"
-                                  : "Not checked - click to check in"
-                              }`
-                        }
-                        className={`flex h-7 w-7 items-center justify-center rounded-full border transition-all ${
-                          isFuture
-                            ? "opacity-30 cursor-not-allowed border-[var(--app-border)] bg-[var(--app-panel-alt)]/50"
-                            : `active:scale-90 cursor-pointer ${
-                                isChecked
-                                  ? "border-transparent text-white shadow-xs font-bold"
-                                  : isSkipped
-                                  ? "border-amber-500/50 bg-amber-500/10 text-amber-500"
-                                  : "border-[var(--app-border)] bg-[var(--app-panel-alt)] hover:border-[var(--app-border)] dark:border-[var(--app-border)]"
-                              }`
-                        } ${isToday ? "ring-2 ring-[var(--app-accent)] ring-offset-2 ring-offset-[var(--app-panel)]" : ""}`}
-                        style={{
-                          backgroundColor: isChecked ? habit.color || "var(--app-accent)" : undefined,
-                        }}
-                      >
-                        {isChecked ? (
-                          <Check className="h-3.5 w-3.5 stroke-[3]" />
-                        ) : isSkipped ? (
-                          <Minus className="h-3.5 w-3.5 stroke-[2.5]" />
-                        ) : null}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* Right side of weekly check: ONLY the "More actions" dropdown */}
-        <div className="flex items-center shrink-0 pl-1 border-l border-[var(--app-border)]/60">
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <button
-                  type="button"
-                  title="More actions"
-                  className="rounded-[4px] p-1.5 text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)] transition-colors cursor-pointer"
-                >
-                  <MoreHorizontal className="h-4 w-4" />
-                </button>
-              }
-            />
-            <DropdownMenuContent align="end" side="bottom" sideOffset={4} className="w-48">
-              <DropdownMenuItem onClick={() => handleStartFocus(habit.id)}>
-                <Timer className="h-3.5 w-3.5 text-rose-500" />
-                <span>Start Focus</span>
-              </DropdownMenuItem>
-
-              <DropdownMenuItem onClick={() => onViewStats?.(habit)}>
-                <BarChart3 className="h-3.5 w-3.5 text-[var(--app-accent-text)]" />
-                <span>Heat Map & Trends</span>
-              </DropdownMenuItem>
-
-              <DropdownMenuItem onClick={() => onEdit(habit)}>
-                <Pencil className="h-3.5 w-3.5" />
-                <span>Edit Habit</span>
-              </DropdownMenuItem>
-
-              {activeTab === "ACTIVE" ? (
-                <>
-                  <DropdownMenuItem onClick={() => onSkip({ habitId: habit.id, date: today })}>
-                    <SkipForward className="h-3.5 w-3.5 text-amber-500" />
-                    <span>Skip Today</span>
-                  </DropdownMenuItem>
-
-                  <DropdownMenuItem onClick={() => onArchive(habit.id)}>
-                    <Archive className="h-3.5 w-3.5" />
-                    <span>Archive</span>
-                  </DropdownMenuItem>
-                </>
-              ) : (
-                <DropdownMenuItem onClick={() => onRestore(habit.id)}>
-                  <ArchiveRestore className="h-3.5 w-3.5 text-[var(--app-accent-text)]" />
-                  <span>Restore Habit</span>
-                </DropdownMenuItem>
-              )}
-
-              <DropdownMenuSeparator />
-
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => onDelete(habit)}
-              >
-                <Trash2 className="h-3.5 w-3.5 text-rose-500" />
-                <span>Delete</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+              return (
+                <div key={day.iso} className="flex flex-col items-center gap-1 min-w-0">
+                  <span className="text-[10px] font-semibold text-[var(--app-muted)]">
+                    {day.shortName[0]}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={isFuture}
+                    onClick={() => !isFuture && onToggleCheck({ habitId: habit.id, date: day.iso })}
+                    title={
+                      isFuture
+                        ? `${day.shortName} (${day.iso}) - Future date (cannot check in advance)`
+                        : `${day.shortName} (${day.iso}) - ${
+                            isSkipped
+                              ? "Skipped (Streak protected)"
+                              : isChecked
+                              ? "Completed - click to toggle"
+                              : "Not checked - click to check in"
+                          }`
+                    }
+                    className={`flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-full border transition-all ${
+                      isFuture
+                        ? "opacity-25 cursor-not-allowed border-[var(--app-border)] bg-[var(--app-panel-alt)]/50"
+                        : `active:scale-90 cursor-pointer ${
+                            isChecked
+                              ? "border-transparent text-white shadow-xs font-bold"
+                              : isSkipped
+                              ? "border-amber-500/50 bg-amber-500/10 text-amber-500"
+                              : "border-[var(--app-border)] bg-[var(--app-panel-alt)] hover:border-[var(--app-accent)]/60"
+                          }`
+                    } ${isToday ? "ring-2 ring-[var(--app-accent)] ring-offset-1 ring-offset-[var(--app-panel)]" : ""}`}
+                    style={{
+                      backgroundColor: isChecked ? habit.color || "var(--app-accent)" : undefined,
+                    }}
+                  >
+                    {isChecked ? (
+                      <Check className="h-3.5 w-3.5 stroke-[3]" />
+                    ) : isSkipped ? (
+                      <Minus className="h-3.5 w-3.5 stroke-[2.5]" />
+                    ) : null}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

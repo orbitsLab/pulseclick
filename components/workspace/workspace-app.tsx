@@ -201,6 +201,7 @@ function WorkspaceContainer({
         user={user}
         onLogout={onLogout}
         onOpenThemePicker={() => setIsThemePickerOpen(true)}
+        sidebarModules={settings?.sidebarModules}
       />
 
       {/* 2. Main Workspace (3-pane layout) */}
@@ -253,7 +254,12 @@ function WorkspaceContainer({
           );
 
           return (
-            <main className="relative flex-1 flex flex-col h-full overflow-hidden bg-[var(--app-panel)] p-3.5 sm:p-6 pb-20 md:pb-6 min-w-0">
+            <main
+              className={cn(
+                "relative flex-1 flex flex-col h-full overflow-hidden bg-[var(--app-panel)] pb-20 md:pb-6 min-w-0",
+                activeModule === "habits" ? "p-0 sm:p-6" : "p-3.5 sm:p-6"
+              )}
+            >
               {/* Ambient atmospheric canvas glow when a list background is active */}
               {isCustom && currentList && activeListBackground && (
                 <div
@@ -428,7 +434,12 @@ function WorkspaceContainer({
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--app-border)] gap-2 shrink-0">
+                <div
+                  className={cn(
+                    "flex items-center justify-between border-b border-[var(--app-border)] gap-2 shrink-0",
+                    activeModule === "habits" ? "pb-1.5 mb-1.5 sm:pb-3 sm:mb-3" : "pb-3 mb-3"
+                  )}
+                >
                   <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                     {activeModule === "tasks" && (
                       <SideTooltip
@@ -697,6 +708,7 @@ function WorkspaceContainer({
               lists={lists}
               timezone={settings?.timezone ?? "UTC"}
               themeId={settings?.themeId ?? "flow-blue"}
+              sidebarModules={settings?.sidebarModules}
               onAddSubscription={addSubscription}
               onDeleteSubscription={deleteSubscription}
               onSyncSubscription={syncSubscription}
@@ -763,6 +775,7 @@ function WorkspaceContainer({
         onOpenThemePicker={() => setIsThemePickerOpen(true)}
         user={user}
         onLogout={onLogout}
+        sidebarModules={settings?.sidebarModules}
       />
 
       {/* Quick Add Modal */}

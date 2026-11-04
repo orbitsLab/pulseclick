@@ -19,6 +19,7 @@ model User {
   name      String?
   themeId   String   @default("midnight")
   timezone  String   @default("UTC")
+  sidebarModules String[] @default(["tasks", "calendar", "timeline", "habits", "matrix", "pomodoro", "countdown", "statistics", "settings"])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
