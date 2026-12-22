@@ -222,13 +222,21 @@ export function HabitInspector({
       }
     }
 
+    const monthlyTargetDays =
+      habit.frequency === "DAILY"
+        ? calendarData.daysInMonth
+        : Math.max(1, Math.round(((habit.targetDays || 1) / 7) * calendarData.daysInMonth));
+
     const completionRate =
-      eligibleDays > 0 ? Math.min(100, Math.round((completedCount / eligibleDays) * 100)) : 0;
+      monthlyTargetDays > 0
+        ? Math.min(100, Math.round((completedCount / monthlyTargetDays) * 100))
+        : 0;
     const avgPerDay =
       eligibleDays > 0 ? (totalVolume / eligibleDays).toFixed(1) : "0";
 
     return {
       eligibleDays,
+      monthlyTargetDays,
       completedCount,
       skippedCount,
       completionRate,
@@ -236,7 +244,7 @@ export function HabitInspector({
       totalVolume,
       avgPerDay,
     };
-  }, [calendarData, selectedMonth, currentMonth, today, isNumeric, targetVal]);
+  }, [calendarData, selectedMonth, currentMonth, today, isNumeric, targetVal, habit.frequency, habit.targetDays]);
 
   const handleStartFocus = () => {
     if (context?.setActiveModule) {
@@ -390,11 +398,11 @@ export function HabitInspector({
                   {stats.completedCount}
                 </span>
                 <span className="text-xs font-mono tabular-nums text-[var(--app-muted)]">
-                  / {stats.eligibleDays}
+                  / {stats.monthlyTargetDays}
                 </span>
               </div>
               <span className="text-[10px] text-[var(--app-muted)] mt-0.5 block">
-                {selectedMonth === currentMonth ? "Elapsed days" : "Days in month"}
+                Monthly target · {habit.frequency === "DAILY" ? "Daily" : `${habit.targetDays}x/wk`}
               </span>
             </div>
 
