@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { playTaskCompleteSound, playPomodoroBellSound } from "@/lib/sound-utils";
+import { getTodayISO } from "@/lib/date-utils";
 import { notify } from "@/components/ui/toast";
 
 export interface Subtask {
@@ -1305,18 +1306,24 @@ export function useWorkspace(filters: {
     onMutate: async ({ habitId, date }) => {
       playTaskCompleteSound();
       await queryClient.cancelQueries({ queryKey: ["workspace-habits"] });
+      await queryClient.cancelQueries({ queryKey: ["habit-month-logs", habitId] });
       const prevHabits = queryClient.getQueryData<Habit[]>(["workspace-habits", habitStatus]) || [];
+      const prevMonthQueries = queryClient.getQueriesData<HabitLog[]>({
+        queryKey: ["habit-month-logs", habitId],
+      });
 
-      const todayStr = new Date().toISOString().split("T")[0];
+      const todayStr = getTodayISO();
+      let targetHabit: Habit | undefined;
       const updated = prevHabits.map((h) => {
         if (h.id !== habitId) return h;
-        const exists = h.logs?.some((l) => l.date === date && l.completed);
+        targetHabit = h;
+        const exists = h.logs?.some((l) => l.date === date && (l.completed || l.status === "COMPLETED"));
         let nextLogs = h.logs || [];
         if (exists) {
           nextLogs = nextLogs.filter((l) => l.date !== date);
         } else {
           nextLogs = [
-            ...nextLogs,
+            ...nextLogs.filter((l) => l.date !== date),
             {
               id: `temp-${Date.now()}`,
               habitId,
@@ -1328,24 +1335,55 @@ export function useWorkspace(filters: {
           ];
         }
         const isCompletedToday = date === todayStr ? !exists : h.isCompletedToday;
+        const isSkippedToday = date === todayStr ? false : h.isSkippedToday;
         const nextStreak = exists ? Math.max(0, h.streak - 1) : h.streak + 1;
         return {
           ...h,
           logs: nextLogs,
           streak: nextStreak,
           isCompletedToday,
+          isSkippedToday,
         };
       });
 
       queryClient.setQueryData(["workspace-habits", habitStatus], updated);
-      return { prevHabits };
+
+      // Optimistically update any cached month logs for this habit
+      prevMonthQueries.forEach(([key, oldLogs]) => {
+        if (!Array.isArray(oldLogs)) return;
+        const monthPrefix = typeof key[2] === "string" ? key[2] : "";
+        if (monthPrefix && !date.startsWith(monthPrefix)) return;
+        const exists = oldLogs.some((l) => l.date === date && (l.completed || l.status === "COMPLETED"));
+        const nextLogs = exists
+          ? oldLogs.filter((l) => l.date !== date)
+          : [
+              ...oldLogs.filter((l) => l.date !== date),
+              {
+                id: `temp-${Date.now()}`,
+                habitId,
+                date,
+                completed: true,
+                status: "COMPLETED" as const,
+                value: targetHabit?.goalType === "NUMERIC" ? targetHabit.goalValue ?? 1 : null,
+              },
+            ];
+        queryClient.setQueryData(key, nextLogs);
+      });
+
+      return { prevHabits, prevMonthQueries };
     },
     onError: (err: any, _vars, context) => {
       if (context?.prevHabits) queryClient.setQueryData(["workspace-habits", habitStatus], context.prevHabits);
+      if (context?.prevMonthQueries) {
+        context.prevMonthQueries.forEach(([key, data]) => {
+          queryClient.setQueryData(key, data);
+        });
+      }
       notify.error("Failed to update habit check-in", err?.message || "Changes reverted.");
     },
-    onSettled: () => {
+    onSettled: (_data, _err, vars) => {
       queryClient.invalidateQueries({ queryKey: ["workspace-habits"] });
+      queryClient.invalidateQueries({ queryKey: ["habit-month-logs", vars.habitId] });
       queryClient.invalidateQueries({ queryKey: ["workspace-stats"] });
       queryClient.invalidateQueries({ queryKey: ["workspace-habit-analytics"] });
     },
@@ -1423,9 +1461,10 @@ export function useWorkspace(filters: {
       if (!res.ok) throw new Error("Failed to skip habit");
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
       notify.info("Habit skipped for today", "Your streak remains protected.");
       queryClient.invalidateQueries({ queryKey: ["workspace-habits"] });
+      queryClient.invalidateQueries({ queryKey: ["habit-month-logs", vars.habitId] });
       queryClient.invalidateQueries({ queryKey: ["workspace-habit-analytics"] });
     },
   });
@@ -1441,8 +1480,72 @@ export function useWorkspace(filters: {
       if (!res.ok) throw new Error("Failed to log habit value");
       return res.json();
     },
-    onSuccess: () => {
+    onMutate: async ({ habitId, date, value, note }) => {
+      await queryClient.cancelQueries({ queryKey: ["workspace-habits"] });
+      await queryClient.cancelQueries({ queryKey: ["habit-month-logs", habitId] });
+      const prevHabits = queryClient.getQueryData<Habit[]>(["workspace-habits", habitStatus]) || [];
+      const prevMonthQueries = queryClient.getQueriesData<HabitLog[]>({
+        queryKey: ["habit-month-logs", habitId],
+      });
+
+      const todayStr = getTodayISO();
+      let isMet = false;
+
+      const updated = prevHabits.map((h) => {
+        if (h.id !== habitId) return h;
+        const targetVal = h.goalValue || 1;
+        isMet = value >= targetVal;
+        const nextLog: HabitLog = {
+          id: `temp-${Date.now()}`,
+          habitId,
+          date,
+          completed: isMet,
+          status: isMet ? "COMPLETED" : "IN_PROGRESS",
+          value,
+          note: note ?? null,
+        };
+        const nextLogs = [...(h.logs || []).filter((l) => l.date !== date), nextLog];
+        return {
+          ...h,
+          logs: nextLogs,
+          isCompletedToday: date === todayStr ? isMet : h.isCompletedToday,
+          todayValue: date === todayStr ? value : h.todayValue,
+          todayNote: date === todayStr ? (note ?? h.todayNote) : h.todayNote,
+        };
+      });
+
+      queryClient.setQueryData(["workspace-habits", habitStatus], updated);
+
+      prevMonthQueries.forEach(([key, oldLogs]) => {
+        if (!Array.isArray(oldLogs)) return;
+        const monthPrefix = typeof key[2] === "string" ? key[2] : "";
+        if (monthPrefix && !date.startsWith(monthPrefix)) return;
+        const nextLog: HabitLog = {
+          id: `temp-${Date.now()}`,
+          habitId,
+          date,
+          completed: isMet,
+          status: isMet ? "COMPLETED" : "IN_PROGRESS",
+          value,
+          note: note ?? null,
+        };
+        queryClient.setQueryData(key, [...oldLogs.filter((l) => l.date !== date), nextLog]);
+      });
+
+      return { prevHabits, prevMonthQueries };
+    },
+    onError: (err: any, _vars, context) => {
+      if (context?.prevHabits) queryClient.setQueryData(["workspace-habits", habitStatus], context.prevHabits);
+      if (context?.prevMonthQueries) {
+        context.prevMonthQueries.forEach(([key, data]) => {
+          queryClient.setQueryData(key, data);
+        });
+      }
+      notify.error("Failed to log habit value", err?.message || "Changes reverted.");
+    },
+    onSettled: (_data, _err, vars) => {
       queryClient.invalidateQueries({ queryKey: ["workspace-habits"] });
+      queryClient.invalidateQueries({ queryKey: ["habit-month-logs", vars.habitId] });
       queryClient.invalidateQueries({ queryKey: ["workspace-stats"] });
       queryClient.invalidateQueries({ queryKey: ["workspace-habit-analytics"] });
     },

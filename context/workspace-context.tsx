@@ -47,6 +47,11 @@ export interface WorkspaceContextType {
   selectedTaskId: string | null;
   setSelectedTaskId: (id: string | null) => void;
   selectedTask: Task | null;
+  selectedHabitId: string | null;
+  setSelectedHabitId: (id: string | null) => void;
+  selectedHabit: Habit | null;
+  habitToEdit: Habit | null;
+  setHabitToEdit: (habit: Habit | null) => void;
   currentListName: string;
   currentList?: TaskList | null;
   currentGroup?: TaskGroup | null;
@@ -650,10 +655,19 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     return null;
   }, [activeGroupId, workspace.taskGroups]);
 
+  const [selectedHabitId, setSelectedHabitId] = useState<string | null>(null);
+  const [habitToEdit, setHabitToEdit] = useState<Habit | null>(null);
+
   // Selected Task
   const selectedTask = useMemo(
     () => (activeView === "trash" ? workspace.trashTasks : workspace.allActiveTasks).find((t) => t.id === selectedTaskId) || null,
     [workspace.allActiveTasks, workspace.trashTasks, activeView, selectedTaskId]
+  );
+
+  // Selected Habit
+  const selectedHabit = useMemo(
+    () => workspace.habits.find((h) => h.id === selectedHabitId) || null,
+    [workspace.habits, selectedHabitId]
   );
 
   // Global keydown listener for Cmd+K / Ctrl+K
@@ -836,6 +850,11 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     selectedTaskId,
     setSelectedTaskId,
     selectedTask,
+    selectedHabitId,
+    setSelectedHabitId,
+    selectedHabit,
+    habitToEdit,
+    setHabitToEdit,
     currentListName,
     currentList,
     currentGroup,

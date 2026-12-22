@@ -2,6 +2,41 @@ import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
+export async function GET(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const user = await getSessionUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const { id } = await params;
+    const { searchParams } = new URL(req.url);
+    const month = searchParams.get("month");
+
+    const habit = await prisma.habit.findFirst({
+      where: { id, userId: user.id },
+      select: { id: true },
+    });
+    if (!habit) return NextResponse.json({ error: "Habit not found" }, { status: 404 });
+
+    const where: { habitId: string; date?: { gte: string; lte: string } } = { habitId: id };
+    if (month && /^\d{4}-\d{2}$/.test(month)) {
+      where.date = { gte: `${month}-01`, lte: `${month}-31` };
+    }
+
+    const logs = await prisma.habitLog.findMany({
+      where,
+      orderBy: { date: "asc" },
+    });
+
+    return NextResponse.json({ logs });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
 export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -46,8 +81,9 @@ export async function PATCH(
     });
 
     return NextResponse.json({ habit });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -69,7 +105,8 @@ export async function DELETE(
     await prisma.habit.delete({ where: { id } });
 
     return NextResponse.json({ success: true });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

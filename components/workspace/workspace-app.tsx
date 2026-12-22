@@ -18,6 +18,7 @@ import { CountdownView } from "./countdown-view";
 import { StatisticsView } from "./statistics-view";
 import { SettingsView } from "./settings-view";
 import { TaskInspector } from "./task-inspector";
+import { HabitInspector } from "./habit-inspector";
 import { CommandPalette } from "./command-palette";
 import { QuickAddModal } from "./quick-add-modal";
 import { FilterPanel } from "./filter-panel";
@@ -79,6 +80,9 @@ function WorkspaceContainer({
     selectedTaskId,
     setSelectedTaskId,
     selectedTask,
+    selectedHabit,
+    setSelectedHabitId,
+    setHabitToEdit,
     currentListName,
     currentList,
     currentGroup,
@@ -153,6 +157,9 @@ function WorkspaceContainer({
     addSubscription,
     deleteSubscription,
     syncSubscription,
+    toggleHabitCheck,
+    logHabitValue,
+    skipHabitDay,
   } = useWorkspaceContext();
 
   // Publish workspace theme as CSS variables
@@ -762,6 +769,19 @@ function WorkspaceContainer({
             onUpdateMember={(memberId, updates) => updateMember({ memberId, ...updates })}
             onRemoveMember={removeMember}
             onAssign={(taskId, memberIds) => setAssignees({ taskId, memberIds })}
+          />
+        )}
+
+        {/* 3b. Right Pane Habit Detail Inspector */}
+        {activeModule === "habits" && selectedHabit && (
+          <HabitInspector
+            key={selectedHabit.id}
+            habit={selectedHabit}
+            onClose={() => setSelectedHabitId(null)}
+            onToggleCheck={toggleHabitCheck}
+            onLogValue={logHabitValue}
+            onSkip={skipHabitDay}
+            onEdit={(h) => setHabitToEdit(h)}
           />
         )}
       </div>

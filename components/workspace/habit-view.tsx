@@ -143,6 +143,10 @@ export function HabitView(props: HabitViewProps = {}) {
   const onAddHabitSection = context?.addHabitSection ?? (async () => {});
   const onUpdateHabitSection = context?.updateHabitSection ?? (async () => {});
   const onDeleteHabitSection = context?.deleteHabitSection ?? (async () => {});
+  const selectedHabitId = context?.selectedHabitId ?? null;
+  const setSelectedHabitId = context?.setSelectedHabitId ?? (() => {});
+  const habitToEdit = context?.habitToEdit ?? null;
+  const setHabitToEdit = context?.setHabitToEdit ?? (() => {});
 
   const today = getTodayISO();
   const currentWeekMonday = useMemo(() => getMondayOfWeek(today), [today]);
@@ -321,6 +325,13 @@ export function HabitView(props: HabitViewProps = {}) {
     setReminderTime(habit.reminderTime || "08:00");
     setShowAddModal(true);
   };
+
+  useEffect(() => {
+    if (habitToEdit) {
+      openEditModal(habitToEdit);
+      setHabitToEdit(null);
+    }
+  }, [habitToEdit]);
 
   async function handleSaveHabit(e: React.FormEvent) {
     e.preventDefault();
@@ -732,6 +743,8 @@ export function HabitView(props: HabitViewProps = {}) {
                                 today={today}
                                 weekDays={weekDays}
                                 activeTab={activeTab}
+                                isSelected={selectedHabitId === habit.id}
+                                onSelect={(h) => setSelectedHabitId(selectedHabitId === h.id ? null : h.id)}
                                 onToggleCheck={handleCheckWithToast}
                                 onSkip={onSkipHabitDay}
                                 onLogValue={(h, d, v, n) =>
@@ -781,6 +794,8 @@ export function HabitView(props: HabitViewProps = {}) {
                           today={today}
                           weekDays={weekDays}
                           activeTab={activeTab}
+                          isSelected={selectedHabitId === habit.id}
+                          onSelect={(h) => setSelectedHabitId(selectedHabitId === h.id ? null : h.id)}
                           onToggleCheck={handleCheckWithToast}
                           onSkip={onSkipHabitDay}
                           onLogValue={(h, d, v, n) =>
@@ -1272,6 +1287,8 @@ interface HabitRowProps {
   today: string;
   weekDays: { iso: string; shortName: string; dayNum: number }[];
   activeTab: "ACTIVE" | "ARCHIVED";
+  isSelected?: boolean;
+  onSelect?: (habit: Habit) => void;
   onToggleCheck: (params: { habitId: string; date: string }) => void;
   onSkip: (params: { habitId: string; date: string; note?: string }) => void;
   onLogValue: (habit: Habit, date: string, currentVal: number, currentNote?: string | null) => void;
@@ -1287,6 +1304,8 @@ function HabitRow({
   today,
   weekDays,
   activeTab,
+  isSelected,
+  onSelect,
   onToggleCheck,
   onSkip,
   onLogValue,
@@ -1314,7 +1333,23 @@ function HabitRow({
   };
 
   return (
-    <div className="group relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-[8px] border border-[var(--app-border)] bg-[var(--app-panel)] p-3 sm:p-3.5 transition-colors hover:bg-[var(--app-hover)]/20">
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onSelect?.(habit)}
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          onSelect?.(habit);
+        }
+      }}
+      className={cn(
+        "group relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-[8px] border p-3 sm:p-3.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)]",
+        isSelected
+          ? "border-[var(--app-accent)]/60 bg-[var(--app-accent)]/5"
+          : "border-[var(--app-border)] bg-[var(--app-panel)] hover:bg-[var(--app-hover)]/20"
+      )}
+    >
       {/* Tier 1 (Mobile top row / Desktop left): Icon, Title, details, streak & action buttons */}
       <div className="flex items-center justify-between gap-2.5 w-full sm:w-auto sm:flex-1 min-w-0">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -1370,7 +1405,10 @@ function HabitRow({
         </div>
 
         {/* Action icons & Streak badge */}
-        <div className="flex items-center gap-1 shrink-0">
+        <div
+          className="flex items-center gap-1 shrink-0"
+          onClick={(e) => e.stopPropagation()}
+        >
           {activeTab === "ACTIVE" && !isCompletedToday && !isSkippedToday && (
             <button
               type="button"
@@ -1443,7 +1481,10 @@ function HabitRow({
       </div>
 
       {/* Tier 2 (Mobile bottom row / Desktop right): Numeric Progress OR 7-Day Week Check-ins */}
-      <div className="w-full sm:w-auto pt-2 border-t border-[var(--app-border)]/40 sm:border-0 sm:pt-0 sm:shrink-0">
+      <div
+        className="w-full sm:w-auto pt-2 border-t border-[var(--app-border)]/40 sm:border-0 sm:pt-0 sm:shrink-0"
+        onClick={(e) => e.stopPropagation()}
+      >
         {isNumeric ? (
           <div className="flex items-center justify-between sm:justify-end gap-2.5 w-full">
             {/* Numeric Progress Capsule */}
