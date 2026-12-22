@@ -286,18 +286,18 @@ export function HabitInspector({
       <aside className="fixed inset-y-0 right-0 z-50 w-full sm:w-[420px] max-w-full lg:relative lg:inset-auto lg:z-20 lg:w-80 xl:w-96 flex flex-col h-full border-l border-[var(--app-border)] bg-[var(--app-panel)] flex-shrink-0 animate-in slide-in-from-right duration-200">
         {/* Top Header */}
         <div className="flex items-start justify-between gap-2.5 border-b border-[var(--app-border)] px-4 py-3.5">
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <div
-              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-[6px] text-white shadow-xs"
+              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[6px] text-white shadow-xs"
               style={{ backgroundColor: accentColor }}
             >
               {ICON_MAP[habit.icon] || <Flame className="h-4 w-4" />}
             </div>
             <div className="min-w-0 flex-1">
-              <h2 className="text-sm font-semibold text-[var(--app-text)] truncate">
+              <h2 className="app-heading text-[var(--app-text)] truncate">
                 {habit.title}
               </h2>
-              <p className="text-[11px] text-[var(--app-muted)] truncate mt-0.5">
+              <p className="app-meta text-[var(--app-muted)] truncate mt-0.5">
                 {habit.frequency === "DAILY" ? "Daily" : `${habit.targetDays}x/week`}
                 {isNumeric ? ` · Target ${targetVal} ${habit.goalUnit || "units"}` : ""}
               </p>
@@ -309,7 +309,7 @@ export function HabitInspector({
               type="button"
               onClick={handleStartFocus}
               title="Start Focus session"
-              className="rounded-[4px] p-1.5 text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)] transition-colors cursor-pointer"
+              className="flex h-7 w-7 items-center justify-center rounded-[4px] text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)] transition-colors cursor-pointer"
             >
               <Timer className="h-3.5 w-3.5" />
             </button>
@@ -317,7 +317,7 @@ export function HabitInspector({
               type="button"
               onClick={() => onEdit(habit)}
               title="Edit habit"
-              className="rounded-[4px] p-1.5 text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)] transition-colors cursor-pointer"
+              className="flex h-7 w-7 items-center justify-center rounded-[4px] text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)] transition-colors cursor-pointer"
             >
               <Pencil className="h-3.5 w-3.5" />
             </button>
@@ -325,7 +325,7 @@ export function HabitInspector({
               type="button"
               onClick={onClose}
               title="Close panel (Esc)"
-              className="rounded-[4px] p-1.5 text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)] transition-colors cursor-pointer"
+              className="flex h-7 w-7 items-center justify-center rounded-[4px] text-[var(--app-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-hover)] transition-colors cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -333,7 +333,7 @@ export function HabitInspector({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-4">
+        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
           {/* Month Switcher */}
           <div className="flex items-center justify-between rounded-[6px] border border-[var(--app-border)] bg-[var(--app-panel-alt)]/50 px-2 py-1.5">
             <button
@@ -345,7 +345,7 @@ export function HabitInspector({
               <ChevronLeft className="h-4 w-4" />
             </button>
 
-            <span className="text-xs font-semibold text-[var(--app-text)]">
+            <span className="app-label font-semibold text-[var(--app-text)]">
               {formatMonthTitle(selectedMonth)}
             </span>
 
@@ -366,18 +366,18 @@ export function HabitInspector({
           </div>
 
           {/* 2x2 Monthly KPI Stats Grid */}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             {/* Completion Rate */}
-            <div className="rounded-[6px] border border-[var(--app-border)] bg-[var(--app-panel-alt)]/30 p-2.5">
-              <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--app-muted)]">
+            <div className="rounded-[6px] border border-[var(--app-border)] bg-[var(--app-panel-alt)]/30 p-3">
+              <span className="app-overline text-[var(--app-muted)]">
                 Completion
               </span>
               <div className="mt-1 flex items-baseline gap-1">
-                <span className="text-lg font-semibold font-mono tabular-nums text-[var(--app-text)]">
+                <span className="text-xl font-semibold font-mono tabular-nums text-[var(--app-text)]">
                   {stats.completionRate}%
                 </span>
               </div>
-              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--app-panel-alt)] border border-[var(--app-border)]/40">
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--app-panel-alt)] border border-[var(--app-border)]/40">
                 <div
                   className="h-full rounded-full transition-all duration-300"
                   style={{
@@ -389,75 +389,75 @@ export function HabitInspector({
             </div>
 
             {/* Days Completed */}
-            <div className="rounded-[6px] border border-[var(--app-border)] bg-[var(--app-panel-alt)]/30 p-2.5">
-              <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--app-muted)]">
+            <div className="rounded-[6px] border border-[var(--app-border)] bg-[var(--app-panel-alt)]/30 p-3">
+              <span className="app-overline text-[var(--app-muted)]">
                 Days Done
               </span>
               <div className="mt-1 flex items-baseline gap-1">
-                <span className="text-lg font-semibold font-mono tabular-nums text-[var(--app-text)]">
+                <span className="text-xl font-semibold font-mono tabular-nums text-[var(--app-text)]">
                   {stats.completedCount}
                 </span>
                 <span className="text-xs font-mono tabular-nums text-[var(--app-muted)]">
                   / {stats.monthlyTargetDays}
                 </span>
               </div>
-              <span className="text-[10px] text-[var(--app-muted)] mt-0.5 block">
-                Monthly target · {habit.frequency === "DAILY" ? "Daily" : `${habit.targetDays}x/wk`}
+              <span className="app-meta text-[var(--app-muted)] mt-1 block truncate">
+                Target · {habit.frequency === "DAILY" ? "Daily" : `${habit.targetDays}x/wk`}
               </span>
             </div>
 
             {/* Month Best Streak */}
-            <div className="rounded-[6px] border border-[var(--app-border)] bg-[var(--app-panel-alt)]/30 p-2.5">
-              <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--app-muted)]">
+            <div className="rounded-[6px] border border-[var(--app-border)] bg-[var(--app-panel-alt)]/30 p-3">
+              <span className="app-overline text-[var(--app-muted)]">
                 Best Streak
               </span>
               <div className="mt-1 flex items-center gap-1 text-amber-500">
                 <Flame className="h-4 w-4 fill-current shrink-0" />
-                <span className="text-lg font-semibold font-mono tabular-nums">
+                <span className="text-xl font-semibold font-mono tabular-nums">
                   {stats.bestStreakInMonth}
                 </span>
-                <span className="text-[11px] font-normal text-[var(--app-muted)]">days</span>
+                <span className="app-meta font-normal text-[var(--app-muted)]">days</span>
               </div>
-              <span className="text-[10px] text-[var(--app-muted)] mt-0.5 block">
+              <span className="app-meta text-[var(--app-muted)] mt-1 block">
                 Current: {habit.streak}d overall
               </span>
             </div>
 
             {/* Skipped OR Numeric Volume */}
             {isNumeric ? (
-              <div className="rounded-[6px] border border-[var(--app-border)] bg-[var(--app-panel-alt)]/30 p-2.5">
-                <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--app-muted)]">
+              <div className="rounded-[6px] border border-[var(--app-border)] bg-[var(--app-panel-alt)]/30 p-3">
+                <span className="app-overline text-[var(--app-muted)]">
                   Total Volume
                 </span>
                 <div className="mt-1 flex items-baseline gap-1 truncate">
-                  <span className="text-lg font-semibold font-mono tabular-nums text-[var(--app-text)]">
+                  <span className="text-xl font-semibold font-mono tabular-nums text-[var(--app-text)]">
                     {stats.totalVolume}
                   </span>
-                  <span className="text-[11px] text-[var(--app-muted)] truncate">
+                  <span className="app-meta text-[var(--app-muted)] truncate">
                     {habit.goalUnit || "units"}
                   </span>
                 </div>
-                <span className="text-[10px] text-[var(--app-muted)] mt-0.5 block">
+                <span className="app-meta text-[var(--app-muted)] mt-1 block">
                   Avg {stats.avgPerDay} / day
                 </span>
               </div>
             ) : (
-              <div className="rounded-[6px] border border-[var(--app-border)] bg-[var(--app-panel-alt)]/30 p-2.5">
-                <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--app-muted)]">
+              <div className="rounded-[6px] border border-[var(--app-border)] bg-[var(--app-panel-alt)]/30 p-3">
+                <span className="app-overline text-[var(--app-muted)]">
                   Skipped
                 </span>
                 <div className="mt-1 flex items-baseline gap-1">
                   <span
                     className={cn(
-                      "text-lg font-semibold font-mono tabular-nums",
+                      "text-xl font-semibold font-mono tabular-nums",
                       stats.skippedCount > 0 ? "text-amber-500" : "text-[var(--app-text)]"
                     )}
                   >
                     {stats.skippedCount}
                   </span>
-                  <span className="text-[11px] text-[var(--app-muted)]">days</span>
+                  <span className="app-meta text-[var(--app-muted)]">days</span>
                 </div>
-                <span className="text-[10px] text-[var(--app-muted)] mt-0.5 block">
+                <span className="app-meta text-[var(--app-muted)] mt-1 block">
                   Streak protected
                 </span>
               </div>
@@ -465,12 +465,12 @@ export function HabitInspector({
           </div>
 
           {/* Monthly Checklist Calendar */}
-          <div className="rounded-[8px] border border-[var(--app-border)] bg-[var(--app-panel-alt)]/20 p-3">
-            <div className="flex items-center justify-between mb-2.5">
-              <h3 className="text-xs font-semibold text-[var(--app-text)]">
+          <div className="rounded-[8px] border border-[var(--app-border)] bg-[var(--app-panel-alt)]/20 p-3.5">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="app-label font-semibold text-[var(--app-text)]">
                 Monthly Checklist
               </h3>
-              <span className="text-[10px] text-[var(--app-muted)]">
+              <span className="app-meta text-[var(--app-muted)]">
                 {isNumeric ? "Select a day to log" : "Click a day to toggle"}
               </span>
             </div>
@@ -480,7 +480,7 @@ export function HabitInspector({
               {["M", "T", "W", "T", "F", "S", "S"].map((label, idx) => (
                 <span
                   key={idx}
-                  className="text-[10px] font-semibold text-[var(--app-muted)] py-0.5"
+                  className="app-meta font-semibold text-[var(--app-muted)] py-0.5"
                 >
                   {label}
                 </span>
@@ -563,7 +563,7 @@ export function HabitInspector({
             </div>
 
             {/* Compact Legend */}
-            <div className="mt-3 pt-2.5 border-t border-[var(--app-border)]/60 flex items-center justify-between text-[10px] text-[var(--app-muted)]">
+            <div className="mt-3 pt-2.5 border-t border-[var(--app-border)]/60 flex items-center justify-between app-meta text-[var(--app-muted)]">
               <div className="flex items-center gap-3">
                 <span className="flex items-center gap-1">
                   <span
@@ -594,10 +594,10 @@ export function HabitInspector({
             <div className="rounded-[8px] border border-[var(--app-border)] bg-[var(--app-panel-alt)]/30 p-3 space-y-2.5">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-xs font-semibold text-[var(--app-text)]">
+                  <span className="app-label font-semibold text-[var(--app-text)]">
                     {selectedDate === today ? "Today" : formatShortDate(selectedDate)}
                   </span>
-                  <span className="text-[11px] text-[var(--app-muted)] ml-1.5 font-mono tabular-nums">
+                  <span className="app-meta text-[var(--app-muted)] ml-1.5 font-mono tabular-nums">
                     ({selectedDayLog?.value ?? (isSelectedDayDone ? targetVal : 0)} / {targetVal}{" "}
                     {habit.goalUnit || ""})
                   </span>
@@ -606,7 +606,7 @@ export function HabitInspector({
                   <button
                     type="button"
                     onClick={() => handleNumericSave(targetVal)}
-                    className="rounded-[4px] bg-[var(--app-accent)] px-2 py-1 text-[11px] font-medium text-white hover:opacity-90 transition-opacity cursor-pointer"
+                    className="rounded-[4px] bg-[var(--app-accent)] px-2.5 py-1 app-meta font-medium text-white hover:opacity-90 transition-opacity cursor-pointer"
                   >
                     Goal Met
                   </button>

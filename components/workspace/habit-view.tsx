@@ -582,22 +582,24 @@ export function HabitView(props: HabitViewProps = {}) {
         <div className="space-y-4">
           {/* Today's Progress Bar (when viewing Active tab) */}
           {activeTab === "ACTIVE" && totalActiveHabits > 0 && (
-            <div className="mb-6 rounded-[8px] border border-[var(--app-border)] bg-[var(--app-panel)] p-3.5 space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-[var(--app-text)]">Today&apos;s Routines</span>
-                  <span className="rounded-[3px] bg-[var(--app-accent-tag-bg)] px-2 py-0.5 text-[11px] font-mono font-medium text-[var(--app-accent)]">
-                    {completedTodayCount} of {totalActiveHabits} completed
+            <div className="rounded-[8px] border border-[var(--app-border)] bg-[var(--app-panel)] p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="app-label font-semibold text-[var(--app-text)]">
+                    Today&apos;s Routines
+                  </span>
+                  <span className="rounded-[4px] bg-[var(--app-accent-tag-bg)] px-2 py-0.5 app-meta font-mono tabular-nums font-medium text-[var(--app-accent)]">
+                    {completedTodayCount} / {totalActiveHabits} done
                   </span>
                 </div>
-                <span className="text-xs font-mono font-semibold text-[var(--app-muted)]">
+                <span className="app-label font-mono tabular-nums font-semibold text-[var(--app-text)]">
                   {Math.round(progressPercent)}%
                 </span>
               </div>
 
-              <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--app-panel-alt)]">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--app-panel-alt)]">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[var(--app-accent)] to-sky-500 transition-all duration-500 ease-out"
+                  className="h-full rounded-full bg-[var(--app-accent)] transition-all duration-500 ease-out"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
@@ -605,7 +607,7 @@ export function HabitView(props: HabitViewProps = {}) {
           )}
 
           {/* Week Navigation Toolbar */}
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[var(--app-border)] bg-[var(--app-panel)] px-3 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[var(--app-border)] bg-[var(--app-panel)] px-3.5 py-2.5">
             <div className="flex items-center gap-2">
               <div className="flex items-center rounded-[4px] border border-[var(--app-border)] bg-[var(--app-panel-alt)] p-0.5">
                 <button
@@ -632,7 +634,7 @@ export function HabitView(props: HabitViewProps = {}) {
                 type="button"
                 onClick={handleTodayWeek}
                 disabled={isCurrentWeek}
-                className={`h-6.5 rounded-[4px] border px-2 text-xs font-medium transition-colors ${
+                className={`h-7 rounded-[4px] border px-2.5 app-label transition-colors ${
                   isCurrentWeek
                     ? "border-[var(--app-border)] bg-[var(--app-panel-alt)] text-[var(--app-muted)] opacity-60 cursor-default"
                     : "border-[var(--app-accent)]/40 bg-[var(--app-accent-tag-bg)] text-[var(--app-accent-text)] hover:bg-[var(--app-accent)] hover:text-white cursor-pointer"
@@ -644,11 +646,11 @@ export function HabitView(props: HabitViewProps = {}) {
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-[var(--app-text)] tracking-tight">
+              <span className="app-label font-semibold text-[var(--app-text)] tabular-nums">
                 {formatWeekRange(selectedWeekMonday)}
               </span>
               {!isCurrentWeek && (
-                <span className="rounded-[3px] bg-amber-500/10 px-1.5 py-0.5 app-meta font-medium text-amber-500 border border-amber-500/20">
+                <span className="rounded-[4px] bg-amber-500/10 px-1.5 py-0.5 app-meta font-medium text-amber-500 border border-amber-500/20">
                   {selectedWeekMonday < currentWeekMonday ? "Past Week" : "Future Week"}
                 </span>
               )}
@@ -656,7 +658,7 @@ export function HabitView(props: HabitViewProps = {}) {
           </div>
 
           {/* Main Habits Container */}
-          <div className="flex-1 space-y-4 pr-1">
+          <div className="flex-1 space-y-5">
             {isInitialLoading ? (
               <HabitSkeleton count={4} />
             ) : habits.length === 0 ? (
@@ -679,13 +681,13 @@ export function HabitView(props: HabitViewProps = {}) {
                 {groupedHabits.map(({ section, habits: sectionHabits }) => {
                   const isCollapsed = collapsedSections[section.id];
                   return (
-                    <div key={section.id} className="space-y-2">
+                    <div key={section.id} className="space-y-2.5 pt-1">
                       {/* Section Header */}
-                      <div className="flex items-center justify-between group/sec px-1">
+                      <div className="flex items-center justify-between group/sec">
                         <button
                           type="button"
                           onClick={() => toggleSectionCollapse(section.id)}
-                          className="flex items-center gap-1.5 text-xs font-semibold text-[var(--app-text)] hover:text-[var(--app-accent-text)] transition-colors cursor-pointer select-none"
+                          className="flex items-center gap-1.5 app-label font-semibold text-[var(--app-text)] hover:text-[var(--app-accent-text)] transition-colors cursor-pointer select-none"
                         >
                           {isCollapsed ? (
                             <ChevronRight className="h-3.5 w-3.5 text-[var(--app-muted)]" />
@@ -693,8 +695,8 @@ export function HabitView(props: HabitViewProps = {}) {
                             <ChevronDown className="h-3.5 w-3.5 text-[var(--app-muted)]" />
                           )}
                           <span>{section.name}</span>
-                          <span className="text-[11px] font-normal text-[var(--app-muted)]">
-                            · {sectionHabits.length}
+                          <span className="app-meta font-mono tabular-nums text-[var(--app-muted)]">
+                            {sectionHabits.length}
                           </span>
                         </button>
 
@@ -723,7 +725,7 @@ export function HabitView(props: HabitViewProps = {}) {
 
                       {/* Section Habits List */}
                       {!isCollapsed && (
-                        <div className="space-y-2 pl-0.5 sm:pl-1">
+                        <div className="space-y-2">
                           {sectionHabits.length === 0 ? (
                             <div className="rounded-[6px] border border-dashed border-[var(--app-border)] p-4 text-center text-xs text-[var(--app-muted)]">
                               No habits in this section.{" "}
@@ -774,19 +776,19 @@ export function HabitView(props: HabitViewProps = {}) {
 
                 {/* 2. Unsectioned Habits */}
                 {unsectionedHabits.length > 0 && (
-                  <div className="space-y-2">
+                  <div className="space-y-2.5 pt-1">
                     {groupedHabits.length > 0 && (
-                      <div className="flex items-center gap-1.5 px-1 pt-1">
-                        <span className="text-xs font-semibold text-[var(--app-text)]">
+                      <div className="flex items-center gap-1.5">
+                        <span className="app-label font-semibold text-[var(--app-text)]">
                           General
                         </span>
-                        <span className="text-[11px] font-normal text-[var(--app-muted)]">
-                          · {unsectionedHabits.length}
+                        <span className="app-meta font-mono tabular-nums text-[var(--app-muted)]">
+                          {unsectionedHabits.length}
                         </span>
                       </div>
                     )}
 
-                    <div className="space-y-2 pl-0.5 sm:pl-1">
+                    <div className="space-y-2">
                       {unsectionedHabits.map((habit) => (
                         <HabitRow
                           key={habit.id}
@@ -1344,60 +1346,56 @@ function HabitRow({
         }
       }}
       className={cn(
-        "group relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-[8px] border p-3 sm:p-3.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)]",
+        "group relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 rounded-[8px] border p-3.5 sm:px-4 sm:py-3.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)]",
         isSelected
-          ? "border-[var(--app-accent)]/60 bg-[var(--app-accent)]/5"
-          : "border-[var(--app-border)] bg-[var(--app-panel)] hover:bg-[var(--app-hover)]/20"
+          ? "border-[var(--app-accent)]/70 bg-[var(--app-accent)]/[0.04]"
+          : "border-[var(--app-border)] bg-[var(--app-panel)] hover:bg-[var(--app-hover)]/30"
       )}
     >
       {/* Tier 1 (Mobile top row / Desktop left): Icon, Title, details, streak & action buttons */}
-      <div className="flex items-center justify-between gap-2.5 w-full sm:w-auto sm:flex-1 min-w-0">
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+      <div className="flex items-start sm:items-center justify-between gap-3 w-full sm:w-auto sm:flex-1 min-w-0">
+        <div className="flex items-start gap-3 min-w-0 flex-1">
           <div
-            className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-[6px] font-medium text-white shadow-xs"
+            className="mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[6px] font-medium text-white shadow-xs"
             style={{ backgroundColor: habit.color || "#2383e2" }}
           >
-            {ICON_MAP[habit.icon] || <Flame className="h-3.5 w-3.5" />}
+            {ICON_MAP[habit.icon] || <Flame className="h-4 w-4" />}
           </div>
 
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
-              <h4 className="text-xs font-semibold text-[var(--app-text)] truncate">
+              <h4 className="app-heading text-[var(--app-text)] truncate">
                 {habit.title}
               </h4>
 
               {isSkippedToday && (
-                <span className="rounded-[3px] bg-amber-500/15 text-amber-500 text-[10px] font-medium px-1.5 py-0.2 shrink-0">
+                <span className="rounded-[4px] bg-amber-500/15 text-amber-500 app-meta font-medium px-1.5 py-0.5 shrink-0">
                   Skipped
                 </span>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] text-[var(--app-muted)]">
-              <span>{habit.frequency === "DAILY" ? "Daily" : `${habit.targetDays}x/week`}</span>
+            <div className="flex flex-wrap items-center gap-1.5 mt-1 app-label">
+              <span className="rounded-[4px] border border-[var(--app-border)]/70 bg-[var(--app-panel-alt)] px-1.5 py-0.5 text-[var(--app-text)]/80">
+                {habit.frequency === "DAILY" ? "Daily" : `${habit.targetDays}x/week`}
+              </span>
 
               {isNumeric && (
-                <>
-                  <span>•</span>
-                  <span className="font-semibold text-[var(--app-accent-text)]">
-                    Target: {habit.goalValue} {habit.goalUnit || "units"}
-                  </span>
-                </>
+                <span className="rounded-[4px] bg-[var(--app-accent-tag-bg)] px-1.5 py-0.5 font-medium text-[var(--app-accent-text)]">
+                  Target: {habit.goalValue} {habit.goalUnit || "units"}
+                </span>
               )}
 
               {habit.completedCycles && habit.completedCycles > 0 ? (
-                <>
-                  <span>•</span>
-                  <span className="flex items-center gap-0.5">
-                    <Trophy className="h-2.5 w-2.5" />
-                    {habit.completedCycles}c
-                  </span>
-                </>
+                <span className="flex items-center gap-1 text-[var(--app-muted)] font-mono tabular-nums px-1">
+                  <Trophy className="h-3 w-3" />
+                  {habit.completedCycles}c
+                </span>
               ) : null}
             </div>
 
             {habit.encouragement && (
-              <p className="app-meta italic text-[var(--app-muted)]/80 mt-1 line-clamp-1 text-[11px]">
+              <p className="mt-1.5 border-l border-[var(--app-border)] pl-2 text-xs italic text-[var(--app-text)]/80 line-clamp-1">
                 &ldquo;{habit.encouragement}&rdquo;
               </p>
             )}
@@ -1421,7 +1419,7 @@ function HabitRow({
           )}
 
           <span
-            className="flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-bold text-amber-500 bg-amber-500/10 border border-amber-500/20 shrink-0"
+            className="flex items-center gap-1 rounded-full px-2 py-0.5 app-label font-mono tabular-nums font-semibold text-amber-500 bg-amber-500/10 border border-amber-500/20 shrink-0"
             title={`${habit.streak} day streak`}
           >
             <Flame className="h-3 w-3 fill-current" />
@@ -1490,10 +1488,10 @@ function HabitRow({
             {/* Numeric Progress Capsule */}
             <div className="flex flex-col items-start sm:items-end gap-1 flex-1 sm:flex-initial">
               <div className="flex items-center gap-1.5">
-                <span className="app-label font-bold text-[var(--app-text)] text-xs">
+                <span className="app-label font-semibold font-mono tabular-nums text-[var(--app-text)]">
                   {currentVal} / {targetVal} {habit.goalUnit || ""}
                 </span>
-                <span className="app-meta font-medium text-[var(--app-muted)] text-[11px]">
+                <span className="app-meta font-mono tabular-nums text-[var(--app-muted)]">
                   ({numericProgressPct}%)
                 </span>
               </div>
@@ -1546,7 +1544,7 @@ function HabitRow({
 
               return (
                 <div key={day.iso} className="flex flex-col items-center gap-1 min-w-0">
-                  <span className="text-[10px] font-semibold text-[var(--app-muted)]">
+                  <span className="app-meta font-medium text-[var(--app-muted)]">
                     {day.shortName[0]}
                   </span>
                   <button
